@@ -1,0 +1,14 @@
+{
+  "name": "V30 PDMIC",
+  "source": "Jester's Brutal Pack 1.0",
+  "creator": "Bastian Karschewski (Jester Dyne Productions)",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_url": "https://jester-dyne-productions.com",
+  "files": {
+    "57": "9_Devils_Cunnilingus.wav",
+    "121": "5_Iceburn_Suicide.wav",
+    "blend": "6_Vertical_Lip_Stabber.wav"
+  },
+  "notes": "Cabinet IR, 24-bit; 48 kHz 4096 taps and 96 kHz 8192 taps."
+}

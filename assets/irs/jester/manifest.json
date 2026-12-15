@@ -1,0 +1,147 @@
+{
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "Jester's Brutal Pack 1.0 and Jester's Emerald Pack 1.0",
+  "creator": "Bastian Karschewski / Jester Dyne Productions",
+  "source_url": "https://jester-dyne-productions.com",
+  "format": {
+    "channels": 1,
+    "bit_depth": 24,
+    "taps": {
+      "48000": 4096,
+      "96000": 8192
+    },
+    "rates": [
+      48000,
+      96000
+    ]
+  },
+  "cabs": [
+    {
+      "name": "DV77 SM57",
+      "source": "Jester's Brutal Pack 1.0",
+      "creator": "Bastian Karschewski (Jester Dyne Productions)",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_url": "https://jester-dyne-productions.com",
+      "files": {
+        "57": "2_Darth_Genocider.wav",
+        "121": "10_October_32th.wav",
+        "blend": "13_Cannibal_Choir.wav"
+      },
+      "notes": "Cabinet IR, 4096 taps, 24-bit, 48 kHz and 96 kHz."
+    },
+    {
+      "name": "DV77 SM57 Bright",
+      "source": "Jester's Brutal Pack 1.0",
+      "creator": "Bastian Karschewski (Jester Dyne Productions)",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_url": "https://jester-dyne-productions.com",
+      "files": {
+        "57": "10_October_32th.wav",
+        "121": "2_Darth_Genocider.wav",
+        "blend": "6_Vertical_Lip_Stabber.wav"
+      },
+      "notes": "Cabinet IR, 4096 taps, 24-bit, 48 kHz and 96 kHz."
+    },
+    {
+      "name": "Greenback SM57",
+      "source": "Jester's Emerald Pack 1.0",
+      "creator": "Bastian Karschewski (Jester Dyne Productions)",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_url": "https://jester-dyne-productions.com",
+      "files": {
+        "57": "1_Nacho_Guacamole_48.wav",
+        "121": "2_Pickle_Punisher_48.wav",
+        "blend": "5_Don_Spinacio_48.wav"
+      },
+      "notes": "Cabinet IR, 4096 taps, 24-bit, 48 kHz and 96 kHz."
+    },
+    {
+      "name": "Greenback e606",
+      "source": "Jester's Emerald Pack 1.0",
+      "creator": "Bastian Karschewski (Jester Dyne Productions)",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_url": "https://jester-dyne-productions.com",
+      "files": {
+        "57": "4_Pesto_Paladin_48.wav",
+        "121": "6_Kill_Dill_48.wav",
+        "blend": "5_Don_Spinacio_48.wav"
+      },
+      "notes": "Cabinet IR, 4096 taps, 24-bit, 48 kHz and 96 kHz."
+    },
+    {
+      "name": "Rockdriver SM57",
+      "source": "Jester's Brutal Pack 1.0",
+      "creator": "Bastian Karschewski (Jester Dyne Productions)",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_url": "https://jester-dyne-productions.com",
+      "files": {
+        "57": "11_Wumbo.wav",
+        "121": "3_Kitten_Slayer.wav",
+        "blend": "4_Kaiju_Tamer.wav"
+      },
+      "notes": "Cabinet IR, 4096 taps, 24-bit, 48 kHz and 96 kHz."
+    },
+    {
+      "name": "Rockdriver e606",
+      "source": "Jester's Brutal Pack 1.0",
+      "creator": "Bastian Karschewski (Jester Dyne Productions)",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_url": "https://jester-dyne-productions.com",
+      "files": {
+        "57": "3_Kitten_Slayer.wav",
+        "121": "5_Iceburn_Suicide.wav",
+        "blend": "8_Big_Bubba.wav"
+      },
+      "notes": "Cabinet IR, 4096 taps, 24-bit, 48 kHz and 96 kHz."
+    },
+    {
+      "name": "V30 PDMIC",
+      "source": "Jester's Brutal Pack 1.0",
+      "creator": "Bastian Karschewski (Jester Dyne Productions)",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_url": "https://jester-dyne-productions.com",
+      "files": {
+        "57": "9_Devils_Cunnilingus.wav",
+        "121": "5_Iceburn_Suicide.wav",
+        "blend": "6_Vertical_Lip_Stabber.wav"
+      },
+      "notes": "Cabinet IR, 4096 taps, 24-bit, 48 kHz and 96 kHz."
+    },
+    {
+      "name": "V30 SM57",
+      "source": "Jester's Brutal Pack 1.0",
+      "creator": "Bastian Karschewski (Jester Dyne Productions)",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_url": "https://jester-dyne-productions.com",
+      "files": {
+        "57": "1_Cookie_Monster.wav",
+        "121": "12_World_Collider.wav",
+        "blend": "14_Cathode_Ray_Fleshburn.wav"
+      },
+      "notes": "Cabinet IR, 4096 taps, 24-bit, 48 kHz and 96 kHz."
+    },
+    {
+      "name": "V30 SM57 Bright",
+      "source": "Jester's Brutal Pack 1.0",
+      "creator": "Bastian Karschewski (Jester Dyne Productions)",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_url": "https://jester-dyne-productions.com",
+      "files": {
+        "57": "12_World_Collider.wav",
+        "121": "1_Cookie_Monster.wav",
+        "blend": "14_Cathode_Ray_Fleshburn.wav"
+      },
+      "notes": "Cabinet IR, 4096 taps, 24-bit, 48 kHz and 96 kHz."
+    }
+  ]
+}

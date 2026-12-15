@@ -1,0 +1,15 @@
+[submodule "third_party/amp-dsp"]
+	path = third_party/amp-dsp
+	url = https://github.com/tylorismusic-commits/amp-dsp.git
+[submodule "third_party/pedal-dsp"]
+	path = third_party/pedal-dsp
+	url = https://github.com/tylorismusic-commits/pedal-dsp.git
+[submodule "third_party/hearth-dsp"]
+	path = third_party/hearth-dsp
+	url = https://github.com/tylorismusic-commits/hearth-dsp.git
+[submodule "third_party/clap-wrapper"]
+	path = third_party/clap-wrapper
+	url = https://github.com/free-audio/clap-wrapper
+[submodule "third_party/vst3sdk"]
+	path = third_party/vst3sdk
+	url = https://github.com/steinbergmedia/vst3sdk

@@ -1,0 +1,14 @@
+{
+  "name": "Rockdriver SM57",
+  "source": "Jester's Brutal Pack 1.0",
+  "creator": "Bastian Karschewski (Jester Dyne Productions)",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_url": "https://jester-dyne-productions.com",
+  "files": {
+    "57": "11_Wumbo.wav",
+    "121": "3_Kitten_Slayer.wav",
+    "blend": "4_Kaiju_Tamer.wav"
+  },
+  "notes": "Cabinet IR, 24-bit; 48 kHz 4096 taps and 96 kHz 8192 taps."
+}

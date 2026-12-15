@@ -1,0 +1,134 @@
+// Suite 5153 — engine and IR library smoke tests
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "dsp/cab_engine.hpp"
+#include "dsp/engine.hpp"
+#include "dsp/ir_library.hpp"
+#include "params.hpp"
+#include "value_text.hpp"
+
+using namespace s5153;
+
+static int failures = 0;
+#define CHECK(cond) do { if (!(cond)) { std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); ++failures; } } while (0)
+
+static void fillDi(std::vector<float>& l, std::vector<float>& r) {
+  const double sr = 48000.0;
+  for (size_t i = 0; i < l.size(); ++i) {
+    const double t = static_cast<double>(i) / sr;
+    const double env = std::exp(-t * 2.2);
+    const double x = env * (0.35 * std::sin(2.0 * M_PI * 110.0 * t) +
+                            0.18 * std::sin(2.0 * M_PI * 220.0 * t) +
+                            0.10 * std::sin(2.0 * M_PI * 440.0 * t));
+    l[i] = r[i] = static_cast<float>(x);
+  }
+}
+
+static bool finiteAndAudible(const std::vector<float>& l,
+                             const std::vector<float>& r) {
+  float peak = 0.0f;
+  for (size_t i = 0; i < l.size(); ++i) {
+    if (!std::isfinite(l[i]) || !std::isfinite(r[i])) return false;
+    peak = std::max(peak, std::fabs(l[i]));
+  }
+  return peak > 1.0e-4f;
+}
+
+int main(int argc, char** argv) {
+  const std::string assets = argc > 1 ? argv[1] : "assets";
+
+  // Library order and both WAV formats.
+  const auto irs = scanIrLibrary(assets);
+  CHECK(irs.size() >= 36);
+  CHECK(irs.size() > 1 && irs[0].name == "Metal Rhythm 1");
+  CHECK(irs.size() > 1 && irs[1].name == "I Am Ready");
+  CHECK(findIrIndex(irs, "V30 SM57 — 57") >= 0);
+  std::vector<float> tk;
+  std::vector<float> jester;
+  CHECK(decodeIr(irs[0].path, 48000, tk));
+  CHECK(!tk.empty());
+  CHECK(tk.size() <= 6720);
+  float maxAbs = 0.0f;
+  for (float v : tk) maxAbs = std::max(maxAbs, std::fabs(v));
+  CHECK(maxAbs > 0.01f);
+  if (irs.size() > 9) {
+    CHECK(decodeIr(irs[9].path, 48000, jester));
+    CHECK(!jester.empty());
+  }
+
+  // Defaults.
+  Shared s;
+  Controls c = controlsFrom(s);
+  CHECK(c.power);
+  CHECK(c.channel == 2);
+  CHECK(c.cabOn);
+  CHECK(c.cabIr[0] == 0 && c.cabIr[1] == 1);
+  CHECK(!c.cabBOn);
+  CHECK(c.cabAlign);
+  CHECK(c.outputDb == 0.0f);
+  CHECK(std::string(formatParamValue(s, P_CHANNEL, 2)) == "Lead");
+  CHECK(std::string(formatParamValue(s, P_DELAY_TIME, 0.5)) == "550 ms");
+
+  // Every channel processes cleanly with every effect enabled.
+  for (int ch = 0; ch < 3; ++ch) {
+    Shared t;
+    t.set(P_CHANNEL, ch);
+    t.set(P_GATE_ON, 1);
+    t.set(P_COMP_ON, 1);
+    t.set(P_DRIVE_ON, 1);
+    t.set(P_DELAY_ON, 1);
+    t.set(P_REVERB_ON, 1);
+    t.set(P_CAB_B_ON, 1);
+    t.set(P_CAB_ALIGN, 1);
+    Engine e;
+    e.prepare(48000.0f, assets);
+    e.setControls(controlsFrom(t));
+    CHECK(e.latencySamples() == 128);
+    std::vector<float> l(48000), r(48000);
+    fillDi(l, r);
+    Meters m;
+    e.process(l.data(), r.data(), static_cast<int>(l.size()), &m);
+    CHECK(finiteAndAudible(l, r));
+    CHECK(m.inPeakLDb > -30.0f);
+  }
+
+  // Power-off must be a finite, delayed dry path rather than silence.
+  {
+    Shared t;
+    t.set(P_POWER, 0);
+    Engine e;
+    e.prepare(48000.0f, assets);
+    e.setControls(controlsFrom(t));
+    std::vector<float> l(1024), r(1024);
+    fillDi(l, r);
+    e.process(l.data(), r.data(), 1024, nullptr);
+    CHECK(finiteAndAudible(l, r));
+  }
+
+  // All delay/reverb modes.
+  for (int mode = 0; mode < 3; ++mode) {
+    Shared t;
+    t.set(P_DELAY_ON, 1);
+    t.set(P_DELAY_MODE, mode);
+    t.set(P_REVERB_ON, 1);
+    t.set(P_REVERB_MODE, mode);
+    Engine e;
+    e.prepare(48000.0f, assets);
+    e.setControls(controlsFrom(t));
+    std::vector<float> l(24000), r(24000);
+    fillDi(l, r);
+    e.process(l.data(), r.data(), static_cast<int>(l.size()), nullptr);
+    CHECK(finiteAndAudible(l, r));
+  }
+
+  if (failures) {
+    std::fprintf(stderr, "%d failures\n", failures);
+    return 1;
+  }
+  std::printf("s5153 engine tests passed (%zu IRs)\n", irs.size());
+  return 0;
+}

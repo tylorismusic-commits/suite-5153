@@ -1,0 +1,14 @@
+{
+  "name": "V30 SM57",
+  "source": "Jester's Brutal Pack 1.0",
+  "creator": "Bastian Karschewski (Jester Dyne Productions)",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source_url": "https://jester-dyne-productions.com",
+  "files": {
+    "57": "1_Cookie_Monster.wav",
+    "121": "12_World_Collider.wav",
+    "blend": "14_Cathode_Ray_Fleshburn.wav"
+  },
+  "notes": "Cabinet IR, 24-bit; 48 kHz 4096 taps and 96 kHz 8192 taps."
+}
