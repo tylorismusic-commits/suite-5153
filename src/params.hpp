@@ -78,6 +78,10 @@ enum ParamId : uint32_t {
   P_REVERB_TONE,
   P_REVERB_MIX,
 
+  // UI-only memory: the last selected Ch 1/2 channel. Kept as a hidden
+  // parameter so it survives host state save/restore while Ch 3 is active.
+  P_LAST12,
+
   P_COUNT
 };
 
@@ -175,6 +179,8 @@ inline constexpr ParamSpec kParamSpecs[P_COUNT] = {
     {"reverb_decay", "Reverb Decay", "Reverb", 0, 1, 0.40, false, false, false, "%", {}},
     {"reverb_tone", "Reverb Tone", "Reverb", 0, 1, 0.55, false, false, false, "%", {}},
     {"reverb_mix", "Reverb Mix", "Reverb", 0, 1, 0.28, false, false, false, "%", {}},
+
+    {"last12", "Last 1/2 Channel", "Amp", 0, 1, 0, true, true, false, nullptr, {}},
 };
 
 static_assert(sizeof(kParamSpecs) / sizeof(kParamSpecs[0]) == P_COUNT,

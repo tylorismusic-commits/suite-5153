@@ -337,7 +337,6 @@ void Panel::addAction(double x, double y, double w, double h, const char* label,
 }
 
 void Panel::layout(const Shared& shared, const PanelState& state) {
-  (void)shared;
   widgets_.clear();
 
   // Header power + HQ.
@@ -384,52 +383,55 @@ void Panel::layout(const Shared& shared, const PanelState& state) {
       widgets_.push_back(c);
     }
 
+    // Map source-sheet coordinates (full 1152x864 sheet) onto the 1600x1000
+    // canvas: head crop origin (25,311), displayed at x=100 y=318, 1400x515.
     const double k = 1400.0 / 1102.0;
-    const double y = 318.0 + 314.0 * k;
-    auto fx = [&](double rx) { return 100.0 + rx * k; };
-    auto faceKnob = [&](uint32_t param, double rx, const char* label) {
-      addKnob(param, fx(rx), y, 27, label, 0);
+    auto sx = [&](double fullX) { return 100.0 + (fullX - 25.0) * k; };
+    auto sy = [&](double fullY) { return 318.0 + (fullY - 311.0) * k; };
+    auto faceKnob = [&](uint32_t param, double fullX, const char* label) {
+      addKnob(param, sx(fullX), sy(625.0), 27, label, 0);
       widgets_.back().kind = Kind::FaceKnob;
       widgets_.back().h = 70;
     };
-    Widget w;
-    w.kind = Kind::FaceDual;
-    w.param = P_CH2_GAIN;
-    w.param2 = P_CH1_GAIN;
-    w.x = fx(140); w.y = y; w.r = 27; w.h = 70; w.label = "GAIN";
-    widgets_.push_back(w);
-    faceKnob(P_CH12_BASS, 218, "LOW");
-    faceKnob(P_CH12_MID, 297, "MID");
-    faceKnob(P_CH12_TREBLE, 374, "HIGH");
-    w = Widget{};
-    w.kind = Kind::FaceDual;
-    w.param = P_CH2_VOLUME;
-    w.param2 = P_CH1_VOLUME;
-    w.x = fx(452); w.y = y; w.r = 27; w.h = 70; w.label = "VOLUME";
-    widgets_.push_back(w);
-    faceKnob(P_CH3_GAIN, 546, "GAIN");
-    faceKnob(P_CH3_BASS, 624, "LOW");
-    faceKnob(P_CH3_MID, 701, "MID");
-    faceKnob(P_CH3_TREBLE, 781, "HIGH");
-    faceKnob(P_CH3_VOLUME, 858, "VOLUME");
-    faceKnob(P_PRESENCE, 951, "PRESENCE");
 
+    // Ch 1 and Ch 2 share the same two physical shafts. The shaft's function
+    // follows the active channel; while Ch 3 is selected, it stays attached
+    // to whichever 1/2 channel was selected most recently.
+    const int ch = std::clamp(
+        static_cast<int>(std::lround(shared.get(P_CHANNEL))), 0, 2);
+    const int ref = ch < 2 ? ch : std::clamp(
+        static_cast<int>(std::lround(shared.get(P_LAST12))), 0, 1);
+    faceKnob(ref == 0 ? P_CH1_GAIN : P_CH2_GAIN, 165.0, "GAIN");
+    faceKnob(P_CH12_BASS, 243.0, "LOW");
+    faceKnob(P_CH12_MID, 322.0, "MID");
+    faceKnob(P_CH12_TREBLE, 399.0, "HIGH");
+    faceKnob(ref == 0 ? P_CH1_VOLUME : P_CH2_VOLUME, 477.0, "VOLUME");
+    faceKnob(P_CH3_GAIN, 571.0, "GAIN");
+    faceKnob(P_CH3_BASS, 649.0, "LOW");
+    faceKnob(P_CH3_MID, 726.0, "MID");
+    faceKnob(P_CH3_TREBLE, 806.0, "HIGH");
+    faceKnob(P_CH3_VOLUME, 883.0, "VOLUME");
+    faceKnob(P_PRESENCE, 976.0, "PRESENCE");
+
+    // The two physical SELECT switches sit above their paired LEDs on the
+    // face plate, not at the knob shaft line.
+    Widget w;
     w = Widget{};
     w.kind = Kind::ChannelButton;
     w.param = P_CHANNEL;
     w.value = 0;
-    w.x = fx(500); w.y = y; w.w = 34; w.h = 34; w.r = 17; w.label = "ONE / TWO";
+    w.x = sx(522.5); w.y = sy(606.8); w.w = 32; w.h = 32; w.r = 16; w.label = "ONE / TWO";
     widgets_.push_back(w);
     w = Widget{};
     w.kind = Kind::ChannelButton;
     w.param = P_CHANNEL;
     w.value = 2;
-    w.x = fx(904); w.y = y; w.w = 34; w.h = 34; w.r = 17; w.label = "THREE";
+    w.x = sx(924.2); w.y = sy(606.3); w.w = 32; w.h = 32; w.r = 16; w.label = "THREE";
     widgets_.push_back(w);
 
-    addKnob(P_RESONANCE, 188, 905, 26, "RESONANCE", 2);
-    addKnob(P_INPUT, 690, 905, 26, "INPUT", 2);
-    addKnob(P_OUTPUT, 850, 905, 26, "OUTPUT", 2);
+    addKnob(P_RESONANCE, 188, 900, 26, "RESONANCE", 2);
+    addKnob(P_INPUT, 690, 900, 26, "INPUT", 2);
+    addKnob(P_OUTPUT, 850, 900, 26, "OUTPUT", 2);
   } else if (state.page == 1) {
     const double cx[3] = {300, 800, 1300};
     // Gate.
@@ -590,12 +592,19 @@ void Panel::activate(Shared& shared, PanelState& state, const Widget& w,
   }
   if (w.kind == Kind::ChannelTab || w.kind == Kind::ChannelButton) {
     const int cur = std::clamp(static_cast<int>(std::lround(shared.get(P_CHANNEL))), 0, 2);
+    int last12 = std::clamp(static_cast<int>(std::lround(shared.get(P_LAST12))), 0, 1);
     int target = static_cast<int>(std::lround(w.value));
     if (w.kind == Kind::ChannelButton && target == 0) {
-      target = cur == 2 ? state.last12 : (cur == 0 ? 1 : 0);
+      target = cur == 2 ? last12 : (cur == 0 ? 1 : 0);
     }
-    if (target < 2) state.last12 = target;
-    else if (cur < 2) state.last12 = cur;
+    if (target < 2) {
+      last12 = target;
+    } else if (cur < 2) {
+      // Selecting Ch 3 remembers the 1/2 channel the shared shafts stay on.
+      last12 = cur;
+    }
+    state.last12 = last12;
+    shared.set(P_LAST12, last12);
     shared.set(P_CHANNEL, target);
     mark(P_CHANNEL);
     return;
@@ -790,6 +799,8 @@ bool Panel::importDroppedFile(Shared& shared, PanelState& state,
 }
 
 void Panel::tick(const Shared& shared, PanelState& state) {
+  state.last12 = std::clamp(
+      static_cast<int>(std::lround(shared.get(P_LAST12))), 0, 1);
   state.inPeakLDb = shared.inPeakLDb.load(std::memory_order_relaxed);
   state.inPeakRDb = shared.inPeakRDb.load(std::memory_order_relaxed);
   state.outPeakLDb = shared.outPeakLDb.load(std::memory_order_relaxed);
@@ -921,13 +932,100 @@ void Panel::drawAmpPage(cairo_t* cr, const Shared& shared, const PanelState& sta
     text(cr, "AMP ART PENDING", 800, 600, 26, 1, kDim.r, kDim.g, kDim.b, true);
   }
 
+  const double k = 1400.0 / 1102.0;
+  auto sx = [&](double fullX) { return 100.0 + (fullX - 25.0) * k; };
+  auto sy = [&](double fullY) { return 318.0 + (fullY - 311.0) * k; };
+
+  // Front-panel power jewel, right of Presence. Cover the baked lens so its
+  // lit state follows the plugin's Power parameter.
+  {
+    const bool on = shared.get(P_POWER) > 0.5;
+    const double lx = sx(1031.0), ly = sy(608.0);
+    cairo_new_path(cr);
+    cairo_set_source_rgb(cr, 0.035, 0.040, 0.045);
+    cairo_arc(cr, lx, ly, 11.6, 0, 2 * kPi);
+    cairo_fill(cr);
+    if (on) {
+      cairo_set_source_rgba(cr, kRed.r, kRed.g, kRed.b, 0.16);
+      cairo_arc(cr, lx, ly, 26.0, 0, 2 * kPi);
+      cairo_fill(cr);
+      cairo_pattern_t* g = cairo_pattern_create_radial(lx - 2.5, ly - 3.0, 0.5,
+                                                       lx, ly, 10.2);
+      cairo_pattern_add_color_stop_rgb(g, 0.0, 1.0, 0.72, 0.66);
+      cairo_pattern_add_color_stop_rgb(g, 0.32, 0.96, 0.22, 0.20);
+      cairo_pattern_add_color_stop_rgb(g, 0.78, 0.55, 0.045, 0.045);
+      cairo_pattern_add_color_stop_rgb(g, 1.0, 0.16, 0.015, 0.02);
+      cairo_arc(cr, lx, ly, 10.2, 0, 2 * kPi);
+      cairo_set_source(cr, g);
+      cairo_fill(cr);
+      cairo_pattern_destroy(g);
+      cairo_set_source_rgba(cr, 1.0, 0.86, 0.82, 0.80);
+      cairo_arc(cr, lx - 3.1, ly - 3.6, 1.9, 0, 2 * kPi);
+      cairo_fill(cr);
+    } else {
+      cairo_set_source_rgb(cr, 0.10, 0.025, 0.025);
+      cairo_arc(cr, lx, ly, 10.2, 0, 2 * kPi);
+      cairo_fill(cr);
+    }
+    cairo_set_source_rgba(cr, 0.72, 0.75, 0.78, 0.55);
+    cairo_set_line_width(cr, 1.1);
+    cairo_arc(cr, lx, ly, 10.4, 0, 2 * kPi);
+    cairo_stroke(cr);
+  }
+
+  // Channel indicator LEDs under the two SELECT switches.
+  auto drawLed = [&](double fullX, double fullY, Col c, bool lit) {
+    const double lx = sx(fullX), ly = sy(fullY);
+    cairo_new_path(cr);
+    cairo_set_source_rgb(cr, 0.045, 0.045, 0.045);
+    cairo_arc(cr, lx, ly, 8.6, 0, 2 * kPi);
+    cairo_fill(cr);
+    if (lit) {
+      cairo_set_source_rgba(cr, c.r, c.g, c.b, 0.24);
+      cairo_arc(cr, lx, ly, 15.0, 0, 2 * kPi);
+      cairo_fill(cr);
+    }
+    cairo_pattern_t* g = cairo_pattern_create_radial(lx - 1.6, ly - 2.0, 0.4,
+                                                     lx, ly, 6.7);
+    if (lit) {
+      cairo_pattern_add_color_stop_rgb(g, 0.0, std::min(1.0, c.r + 0.42),
+                                       std::min(1.0, c.g + 0.42),
+                                       std::min(1.0, c.b + 0.42));
+      cairo_pattern_add_color_stop_rgb(g, 0.45, c.r, c.g, c.b);
+      cairo_pattern_add_color_stop_rgb(g, 1.0, c.r * 0.26, c.g * 0.26, c.b * 0.26);
+    } else {
+      cairo_pattern_add_color_stop_rgb(g, 0.0, 0.12, 0.12, 0.12);
+      cairo_pattern_add_color_stop_rgb(g, 1.0, 0.035, 0.035, 0.035);
+    }
+    cairo_arc(cr, lx, ly, 6.7, 0, 2 * kPi);
+    cairo_set_source(cr, g);
+    cairo_fill(cr);
+    cairo_pattern_destroy(g);
+    cairo_set_source_rgba(cr, lit ? c.r : 0.35, lit ? c.g : 0.35,
+                          lit ? c.b : 0.35, 0.9);
+    cairo_set_line_width(cr, 1.1);
+    cairo_arc(cr, lx, ly, 6.9, 0, 2 * kPi);
+    cairo_stroke(cr);
+    if (lit) {
+      cairo_set_source_rgba(cr, 1, 1, 1, 0.62);
+      cairo_arc(cr, lx - 2.0, ly - 2.3, 1.25, 0, 2 * kPi);
+      cairo_fill(cr);
+    }
+  };
+  // 1/2 SELECT: upper LED is Ch 2 (blue), lower LED is Ch 1 (green).
+  drawLed(522.5, 624.5, kBlue, ch == 1);
+  drawLed(522.5, 644.5, kGreen, ch == 0);
+  // THREE SELECT: upper lens stays dark; lower LED is Ch 3 (red).
+  drawLed(924.2, 623.7, Col{0.55, 0.55, 0.55}, false);
+  drawLed(924.2, 642.5, kRed, ch == 2);
+
   // Lower control strip.
-  fillRound(cr, 100, 858, 260, 88, 10, 0.075, 0.088, 0.105, 1.0);
-  strokeRound(cr, 100, 858, 260, 88, 10, kLine.r, kLine.g, kLine.b, 0.8, 1.0);
-  text(cr, "REAR PANEL", 124, 878, 10, 0, kDim.r, kDim.g, kDim.b, false, true);
-  fillRound(cr, 560, 858, 390, 88, 10, 0.075, 0.088, 0.105, 1.0);
-  strokeRound(cr, 560, 858, 390, 88, 10, kLine.r, kLine.g, kLine.b, 0.8, 1.0);
-  text(cr, "PLUGIN TRIM", 600, 878, 10, 0, kDim.r, kDim.g, kDim.b, false, true);
+  fillRound(cr, 100, 848, 260, 100, 10, 0.075, 0.088, 0.105, 1.0);
+  strokeRound(cr, 100, 848, 260, 100, 10, kLine.r, kLine.g, kLine.b, 0.8, 1.0);
+  text(cr, "REAR PANEL", 112, 842, 10, 0, kDim.r, kDim.g, kDim.b, false, true);
+  fillRound(cr, 560, 848, 440, 100, 10, 0.075, 0.088, 0.105, 1.0);
+  strokeRound(cr, 560, 848, 440, 100, 10, kLine.r, kLine.g, kLine.b, 0.8, 1.0);
+  text(cr, "PLUGIN TRIM", 574, 842, 10, 0, kDim.r, kDim.g, kDim.b, false, true);
 }
 
 void Panel::drawPedalPage(cairo_t* cr, const Shared& shared, const PanelState& state) const {
@@ -1073,68 +1171,74 @@ void Panel::drawPage(cairo_t* cr, Shared& shared, const PanelState& state) const
 // ---------------------------------------------------------------------------
 
 void Panel::drawKnob(cairo_t* cr, const Widget& w, double value, bool active) const {
+  (void)active;
+  // Tre Suite flat knob style (style 3): dark matte body, subtle track ring,
+  // amber value arc, crisp white clockhand. Used for every non-face control.
+  const ParamSpec& def = kParamSpecs[w.param];
+  const double span = std::max(def.max - def.min, 1.0e-9);
+  const double norm = clamp01d((value - def.min) / span);
+  const double angle = (135.0 + 270.0 * norm) * kPi / 180.0;
   const double cx = w.x;
   const double cy = w.y;
   const double r = w.r;
-  const double norm = clamp01d((value - kParamSpecs[w.param].min) /
-                               std::max(1e-9, kParamSpecs[w.param].max - kParamSpecs[w.param].min));
 
-  // Tick ring.
-  for (int i = 0; i <= 10; ++i) {
-    const double a = (-135.0 + 27.0 * i) * kPi / 180.0;
-    const double r0 = r + 7.0;
-    const double r1 = r + (i % 5 == 0 ? 13.0 : 10.5);
-    cairo_set_source_rgba(cr, 0.62, 0.66, 0.70, i % 5 == 0 ? 0.65 : 0.35);
-    cairo_set_line_width(cr, i % 5 == 0 ? 1.6 : 1.0);
-    cairo_move_to(cr, cx + std::cos(a) * r0, cy + std::sin(a) * r0);
-    cairo_line_to(cr, cx + std::cos(a) * r1, cy + std::sin(a) * r1);
-    cairo_stroke(cr);
+  cairo_new_path(cr);
+  cairo_set_source_rgba(cr, 1, 1, 1, 0.12);
+  cairo_set_line_width(cr, 2.2);
+  cairo_arc(cr, cx, cy, r + 3.2, 135.0 * kPi / 180.0,
+            405.0 * kPi / 180.0);
+  cairo_stroke(cr);
+
+  double startAngle = 135.0 * kPi / 180.0;
+  if (def.min < 0.0 && def.max > 0.0) {
+    const double zeroNorm = clamp01d((0.0 - def.min) / (def.max - def.min));
+    startAngle = (135.0 + 270.0 * zeroNorm) * kPi / 180.0;
   }
+  cairo_set_source_rgba(cr, 0.94, 0.78, 0.50, 0.96);
+  cairo_set_line_width(cr, 2.4);
+  if (angle >= startAngle) {
+    cairo_arc(cr, cx, cy, r + 3.2, startAngle, angle);
+  } else {
+    cairo_arc_negative(cr, cx, cy, r + 3.2, startAngle, angle);
+  }
+  cairo_stroke(cr);
 
-  // Shadow and cap.
-  cairo_set_source_rgba(cr, 0, 0, 0, 0.45);
-  cairo_arc(cr, cx + 2, cy + 5, r + 1.5, 0, 2 * kPi);
-  cairo_fill(cr);
-  cairo_pattern_t* g = cairo_pattern_create_radial(cx - r * 0.35, cy - r * 0.42, r * 0.08,
-                                                   cx, cy, r * 1.1);
-  cairo_pattern_add_color_stop_rgb(g, 0.0, 0.36, 0.40, 0.45);
-  cairo_pattern_add_color_stop_rgb(g, 0.55, 0.14, 0.16, 0.19);
-  cairo_pattern_add_color_stop_rgb(g, 1.0, 0.035, 0.042, 0.050);
+  cairo_set_source_rgba(cr, 0.05, 0.06, 0.075, 0.98);
   cairo_arc(cr, cx, cy, r, 0, 2 * kPi);
-  cairo_set_source(cr, g);
   cairo_fill(cr);
-  cairo_pattern_destroy(g);
-  cairo_set_source_rgba(cr, active ? kMint.r : 0.55, active ? kMint.g : 0.60,
-                        active ? kMint.b : 0.65, active ? 0.95 : 0.65);
-  cairo_set_line_width(cr, active ? 2.2 : 1.2);
+  cairo_set_source_rgba(cr, 1, 1, 1, 0.28);
+  cairo_set_line_width(cr, 1.1);
   cairo_arc(cr, cx, cy, r, 0, 2 * kPi);
   cairo_stroke(cr);
 
-  // Pointer.
-  const double a = (-135.0 + 270.0 * norm) * kPi / 180.0;
-  cairo_set_source_rgb(cr, active ? kMint.r : kText.r, active ? kMint.g : kText.g,
-                       active ? kMint.b : kText.b);
-  cairo_set_line_width(cr, std::max(2.4, r * 0.08));
-  cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-  cairo_move_to(cr, cx + std::cos(a) * r * 0.28, cy + std::sin(a) * r * 0.28);
-  cairo_line_to(cr, cx + std::cos(a) * r * 0.88, cy + std::sin(a) * r * 0.88);
-  cairo_stroke(cr);
-  cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
-  cairo_set_source_rgb(cr, 0.05, 0.06, 0.07);
-  cairo_arc(cr, cx, cy, r * 0.16, 0, 2 * kPi);
+  cairo_set_source_rgba(cr, 0.13, 0.145, 0.17, 1.0);
+  cairo_arc(cr, cx, cy, r * 0.78, 0, 2 * kPi);
   cairo_fill(cr);
+  cairo_set_source_rgba(cr, 1, 1, 1, 0.14);
+  cairo_set_line_width(cr, 0.9);
+  cairo_arc(cr, cx, cy, r * 0.78, 0, 2 * kPi);
+  cairo_stroke(cr);
 
-  const std::string label = w.label && *w.label ? w.label : kParamSpecs[w.param].name;
-  text(cr, label, cx, cy + r + (w.variant == 2 ? 19 : 24), w.variant == 2 ? 9.5 : 11,
-       1, active ? kMint.r : kDim.r, active ? kMint.g : kDim.g,
-       active ? kMint.b : kDim.b, false, true);
+  cairo_set_source_rgba(cr, 0.98, 0.97, 0.94, 1.0);
+  cairo_set_line_width(cr, 2.2);
+  cairo_move_to(cr, cx + std::cos(angle) * r * 0.24,
+                cy + std::sin(angle) * r * 0.24);
+  cairo_line_to(cr, cx + std::cos(angle) * r * 0.74,
+                cy + std::sin(angle) * r * 0.74);
+  cairo_stroke(cr);
+
+  const std::string label = w.label && *w.label ? w.label : def.name;
+  text(cr, label, cx, cy - r - 15.0, 9.0, 1, 0.95, 0.82, 0.58, false, true);
+  static const Shared kFormatOnly;
+  const std::string readout = formatParamValue(kFormatOnly, w.param, value);
+  text(cr, readout, cx, cy + r + 19.0, 11.5, 1, 0.94, 0.86, 0.68, false, true);
 }
 
 void Panel::drawFaceKnob(cairo_t* cr, const Widget& w, const Shared& shared) const {
   const double norm = normValue(shared, w.param);
   const double angle = (-135.0 + 270.0 * norm) * kPi / 180.0;
   if (knobSurf_) {
-    drawRotatedSprite(cr, knobSurf_, w.x, w.y, 1.05, 24.0, 44.0, angle);
+    drawRotatedSprite(cr, knobSurf_, w.x, w.y, 1.05, 23.6, 42.0, angle);
   } else {
     // Fallback: a small dark pointer over the generated face.
     cairo_set_source_rgb(cr, 0.06, 0.07, 0.08);
@@ -1149,28 +1253,7 @@ void Panel::drawFaceKnob(cairo_t* cr, const Widget& w, const Shared& shared) con
 }
 
 void Panel::drawFaceDual(cairo_t* cr, const Widget& w, const Shared& shared) const {
-  const double outerNorm = normValue(shared, w.param);
-  const double innerNorm = normValue(shared, w.param2);
-  const double outerAngle = (-135.0 + 270.0 * outerNorm) * kPi / 180.0;
-  const double innerAngle = (-135.0 + 270.0 * innerNorm) * kPi / 180.0;
-  if (knobSurf_) {
-    drawRotatedSprite(cr, knobSurf_, w.x, w.y, 1.05, 24.0, 44.0, outerAngle);
-    // Inner clean/Crunch shaft is a smaller round pointer stacked on the
-    // chicken-head. The final layered art will replace these two sprites.
-    cairo_save(cr);
-    cairo_set_source_rgba(cr, 0.06, 0.07, 0.08, 0.94);
-    cairo_arc(cr, w.x, w.y - 1.0, 12.0, 0, 2 * kPi);
-    cairo_fill(cr);
-    cairo_set_source_rgb(cr, 0.78, 0.80, 0.82);
-    cairo_set_line_width(cr, 2.2);
-    cairo_move_to(cr, w.x, w.y - 1.0);
-    cairo_line_to(cr, w.x + std::sin(innerAngle) * 9.0,
-                  w.y - 1.0 - std::cos(innerAngle) * 9.0);
-    cairo_stroke(cr);
-    cairo_restore(cr);
-  } else {
-    drawFaceKnob(cr, w, shared);
-  }
+  drawFaceKnob(cr, w, shared);
 }
 
 void Panel::drawToggle(cairo_t* cr, const Widget& w, bool on) const {
@@ -1309,11 +1392,7 @@ void Panel::drawWidget(cairo_t* cr, const Widget& w, const Shared& shared,
       drawChannelTab(cr, w, std::clamp(static_cast<int>(std::lround(shared.get(P_CHANNEL))), 0, 2));
       break;
     case Kind::ChannelButton: {
-      const int cur = std::clamp(static_cast<int>(std::lround(shared.get(P_CHANNEL))), 0, 2);
-      const int target = static_cast<int>(std::lround(w.value));
-      const bool two = target == 0;
-      const bool lit = two ? cur == 0 || cur == 1 : cur == 2;
-      const Col c = two ? (cur == 1 ? kBlue : kGreen) : kRed;
+      const bool two = std::lround(w.value) == 0;
       cairo_surface_t* surf = two ? btn12Surf_ : btn3Surf_;
       if (surf) {
         drawImage(cr, surf, w.x - 16, w.y - 15, 32, 30);
@@ -1321,17 +1400,6 @@ void Panel::drawWidget(cairo_t* cr, const Widget& w, const Shared& shared,
         fillRound(cr, w.x - 14, w.y - 12, 28, 24, 5, 0.08, 0.10, 0.12, 1.0);
         strokeRound(cr, w.x - 14, w.y - 12, 28, 24, 5, kLine2.r, kLine2.g, kLine2.b, 0.8, 1.0);
       }
-      // Channel LED beside the select switch.
-      const double lx = w.x + (two ? 23.0 : 20.0);
-      const double ly = w.y - 21.0;
-      if (lit) {
-        cairo_set_source_rgba(cr, c.r, c.g, c.b, 0.22);
-        cairo_arc(cr, lx, ly, 10, 0, 2 * kPi);
-        cairo_fill(cr);
-      }
-      cairo_set_source_rgb(cr, lit ? c.r : 0.16, lit ? c.g : 0.19, lit ? c.b : 0.22);
-      cairo_arc(cr, lx, ly, 4.0, 0, 2 * kPi);
-      cairo_fill(cr);
       break;
     }
     case Kind::IrSelect:
@@ -1353,33 +1421,15 @@ void Panel::drawWidget(cairo_t* cr, const Widget& w, const Shared& shared,
       break;
     case Kind::FaceKnob:
       drawFaceKnob(cr, w, shared);
-      if (active) {
-        cairo_set_source_rgba(cr, kMint.r, kMint.g, kMint.b, 0.55);
-        cairo_set_line_width(cr, 1.5);
-        cairo_arc(cr, w.x, w.y, w.r * 0.95, 0, 2 * kPi);
-        cairo_stroke(cr);
-      }
       break;
     case Kind::FaceDual:
-      drawFaceDual(cr, w, shared);
-      if (active) {
-        cairo_set_source_rgba(cr, kMint.r, kMint.g, kMint.b, 0.55);
-        cairo_set_line_width(cr, 1.5);
-        cairo_arc(cr, w.x, w.y, w.r * 0.95, 0, 2 * kPi);
-        cairo_stroke(cr);
-      }
+      // Kept for state compatibility; the shared Ch 1/2 shafts now use one
+      // FaceKnob whose target param is resolved in layout().
+      drawFaceKnob(cr, w, shared);
       break;
-    case Kind::Knob: {
+    case Kind::Knob:
       drawKnob(cr, w, shared.get(w.param), active);
-      // Generic knobs show their value under the label.
-      if (w.variant != 2) {
-        const std::string val = formatParamValue(shared, w.param, shared.get(w.param));
-        text(cr, val, w.x, w.y + w.r + (w.r < 38 ? 40 : 42), 10.5, 1,
-             active ? kMint.r : kDim2.r, active ? kMint.g : kDim2.g,
-             active ? kMint.b : kDim2.b, false, false);
-      }
       break;
-    }
   }
 }
 

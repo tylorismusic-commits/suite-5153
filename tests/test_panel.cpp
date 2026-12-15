@@ -27,44 +27,74 @@ int main(int argc, char** argv) {
   PanelState st;
   panel.tick(s, st);
 
+  auto drag = [&](double x, double y, double dy) {
+    panel.pointerDown(s, st, x, y, false);
+    panel.pointerMove(s, st, x, y - dy, false);
+    panel.pointerUp();
+  };
+
   // Channel tabs and return-to-last-1/2 logic.
   CHECK(std::lround(s.get(P_CHANNEL)) == 2);
   CHECK(std::lround(st.last12) == 0);
+  CHECK(std::lround(s.get(P_LAST12)) == 0);
   click(panel, s, st, 800, 165);   // CH 2 Crunch
   CHECK(std::lround(s.get(P_CHANNEL)) == 1);
-  CHECK(st.last12 == 1);
+  CHECK(std::lround(s.get(P_LAST12)) == 1);
   click(panel, s, st, 1074, 165);  // CH 3 Lead
   CHECK(std::lround(s.get(P_CHANNEL)) == 2);
-  CHECK(st.last12 == 1);
-  // Paper face select buttons: 1/2 returns to last 1/2, then toggles.
-  click(panel, s, st, 735, 717);   // ONE / TWO
+  CHECK(std::lround(s.get(P_LAST12)) == 1);
+  // Face SELECT buttons: positioned at the physical switches on the sheet.
+  click(panel, s, st, 732, 694);   // ONE / TWO
   CHECK(std::lround(s.get(P_CHANNEL)) == 1);
-  click(panel, s, st, 1248, 717);  // THREE
+  click(panel, s, st, 1242, 693);  // THREE
   CHECK(std::lround(s.get(P_CHANNEL)) == 2);
-  click(panel, s, st, 735, 717);
+  click(panel, s, st, 732, 694);
   CHECK(std::lround(s.get(P_CHANNEL)) == 1);
-  click(panel, s, st, 735, 717);
+  click(panel, s, st, 732, 694);
   CHECK(std::lround(s.get(P_CHANNEL)) == 0);
+  CHECK(std::lround(s.get(P_LAST12)) == 0);
 
-  // Face knob drag.
-  const double oldGain = s.get(P_CH3_GAIN);
-  panel.pointerDown(s, st, 794, 717, false);
-  panel.pointerMove(s, st, 794, 657, false);
-  panel.pointerUp();
-  CHECK(s.get(P_CH3_GAIN) > oldGain + 1.5);
+  // Ch 3 face Gain is independent.
+  const double oldGain3 = s.get(P_CH3_GAIN);
+  drag(794, 717, 60);
+  CHECK(s.get(P_CH3_GAIN) > oldGain3 + 1.5);
   CHECK(st.activeParam == P_CH3_GAIN);
 
-  // Dual concentric: inner hit edits Ch 1, outer hit edits Ch 2.
-  const double c1 = s.get(P_CH1_GAIN);
-  panel.pointerDown(s, st, 278, 717, false);
-  panel.pointerMove(s, st, 278, 687, false);
-  panel.pointerUp();
-  CHECK(s.get(P_CH1_GAIN) > c1);
-  const double c2 = s.get(P_CH2_GAIN);
-  panel.pointerDown(s, st, 296, 717, false);
-  panel.pointerMove(s, st, 296, 687, false);
-  panel.pointerUp();
-  CHECK(s.get(P_CH2_GAIN) > c2);
+  // Shared Gain/Volume shafts: wired to Ch 1 while Ch 1 is active...
+  const double c1 = s.get(P_CH1_GAIN), c2 = s.get(P_CH2_GAIN);
+  drag(278, 717, 60);
+  CHECK(s.get(P_CH1_GAIN) > c1 + 1.5);
+  CHECK(std::fabs(s.get(P_CH2_GAIN) - c2) < 1e-9);
+  const double v1 = s.get(P_CH1_VOLUME), v2 = s.get(P_CH2_VOLUME);
+  drag(674, 717, 60);
+  CHECK(s.get(P_CH1_VOLUME) > v1 + 1.5);
+  CHECK(std::fabs(s.get(P_CH2_VOLUME) - v2) < 1e-9);
+
+  // ...then wired to Ch 2 after selecting Crunch...
+  click(panel, s, st, 800, 165);
+  CHECK(std::lround(s.get(P_CHANNEL)) == 1);
+  const double c1b = s.get(P_CH1_GAIN), c2b = s.get(P_CH2_GAIN);
+  drag(278, 717, 60);
+  CHECK(s.get(P_CH2_GAIN) > c2b + 1.5);
+  CHECK(std::fabs(s.get(P_CH1_GAIN) - c1b) < 1e-9);
+
+  // ...and remains wired to Ch 2 while Ch 3 is active.
+  click(panel, s, st, 1074, 165);
+  CHECK(std::lround(s.get(P_CHANNEL)) == 2);
+  CHECK(std::lround(s.get(P_LAST12)) == 1);
+  const double c1c = s.get(P_CH1_GAIN), c2c = s.get(P_CH2_GAIN);
+  drag(278, 717, -40);
+  CHECK(s.get(P_CH2_GAIN) < c2c - 0.5);
+  CHECK(std::fabs(s.get(P_CH1_GAIN) - c1c) < 1e-9);
+
+  // Selecting Clean then Lead leaves the shared shafts on Clean.
+  click(panel, s, st, 522, 165);
+  click(panel, s, st, 1074, 165);
+  CHECK(std::lround(s.get(P_LAST12)) == 0);
+  const double c1d = s.get(P_CH1_GAIN), c2d = s.get(P_CH2_GAIN);
+  drag(278, 717, 40);
+  CHECK(s.get(P_CH1_GAIN) > c1d + 0.5);
+  CHECK(std::fabs(s.get(P_CH2_GAIN) - c2d) < 1e-9);
 
   // Page tabs.
   click(panel, s, st, 220, 95);

@@ -17,9 +17,14 @@ input trim → Gate → Comp → 808 → 5153 channel
 ```
 
 The **Amp** page has Clean, Crunch and Lead channels. Ch 1/2 share Low, Mid and
-High; each has its own Gain and Volume on dual-concentric controls. Ch 3 has
-independent Gain, Low, Mid, High and Volume. Presence is global on the front
-panel; Resonance is the global rear-panel control.
+High and have independent Gain and Volume values; the Gain and Volume positions
+each use one physical knob whose displayed position and target follow the active
+channel. While Ch 3 is selected, those two knobs stay attached to whichever 1/2
+channel was selected most recently. Ch 3 has independent Gain, Low, Mid, High
+and Volume. Presence is global on the front panel; Resonance is the global
+rear-panel control. The face SELECT buttons and LED colours match the amp
+(Green = Clean, Blue = Crunch, Red = Lead), and the power jewel lights with the
+plugin. The non-amp pages use Tre Suite's flat knob style.
 
 The **Pedals** page has a Tight Gate, an 1176-style FET compressor and a TS9/808
 overdrive. The **Cab** page loads two real WAV IRs with Level A/Level B blend,
