@@ -106,7 +106,8 @@ The first-pass voicing was checked against amp-only captures from:
 - Kai Down's `EVH 5150III Celestion Raven` AMP ONLY pack (24 captures at
   48 kHz, 3 channels × low/mid/high gain plus pedal variants), and
 - `NAM Pack 2` EL34 captures (Green Mid, Blue Mid/High, Red).
-- Amped Roots 5034 Fluff as a secondary high-gain reference.
+- Amped Roots 5034 Fluff (installed) is queued as a secondary Lead-channel
+  reference for the next tuning pass.
 
 The captures remain in the owner's Downloads folder and are never bundled or
 loaded by the plugin. The B/D suffix in the Kai Down filenames is undocumented;

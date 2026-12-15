@@ -13,8 +13,9 @@ Analysis-only material in the owner's Downloads folder:
   TS9, GUPT, SVNT, SD1, WHSP and BEAN pedal variants.
 - **NAM Pack 2**: `5150 EL34 Green Mid`, `Blue Mid`, `Blue High`, `Red` (the
   6L6 files are a different amp and are ignored).
-- **Amped Roots 5034 Fluff** (yabridge VST3): a single high-gain EL34 voice,
-  used only as a secondary Lead reference. It has no Clean/Crunch channels.
+- **Amped Roots 5034 Fluff** (yabridge VST3): a single high-gain EL34 voice.
+  It has no Clean/Crunch channels and is queued as a secondary Lead reference
+  for the next tuning pass; it was not part of this first-pass table.
 
 The B and D suffix has no public key in Kai Down's pack. Both were rendered and
 treated as two unlabelled voicing/tone variants; neither becomes a control.
