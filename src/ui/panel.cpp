@@ -940,36 +940,37 @@ void Panel::drawAmpPage(cairo_t* cr, const Shared& shared, const PanelState& sta
   // lit state follows the plugin's Power parameter.
   {
     const bool on = shared.get(P_POWER) > 0.5;
-    const double lx = sx(1031.0), ly = sy(608.0);
+    // Centre measured from the dark lens inside the face-plate metal ring.
+    const double lx = sx(1046.5), ly = sy(618.5);
     cairo_new_path(cr);
     cairo_set_source_rgb(cr, 0.035, 0.040, 0.045);
-    cairo_arc(cr, lx, ly, 11.6, 0, 2 * kPi);
+    cairo_arc(cr, lx, ly, 17.2, 0, 2 * kPi);
     cairo_fill(cr);
     if (on) {
-      cairo_set_source_rgba(cr, kRed.r, kRed.g, kRed.b, 0.16);
-      cairo_arc(cr, lx, ly, 26.0, 0, 2 * kPi);
+      cairo_set_source_rgba(cr, kRed.r, kRed.g, kRed.b, 0.17);
+      cairo_arc(cr, lx, ly, 36.0, 0, 2 * kPi);
       cairo_fill(cr);
-      cairo_pattern_t* g = cairo_pattern_create_radial(lx - 2.5, ly - 3.0, 0.5,
-                                                       lx, ly, 10.2);
-      cairo_pattern_add_color_stop_rgb(g, 0.0, 1.0, 0.72, 0.66);
-      cairo_pattern_add_color_stop_rgb(g, 0.32, 0.96, 0.22, 0.20);
-      cairo_pattern_add_color_stop_rgb(g, 0.78, 0.55, 0.045, 0.045);
-      cairo_pattern_add_color_stop_rgb(g, 1.0, 0.16, 0.015, 0.02);
-      cairo_arc(cr, lx, ly, 10.2, 0, 2 * kPi);
+      cairo_pattern_t* g = cairo_pattern_create_radial(lx - 4.0, ly - 4.6, 0.8,
+                                                       lx, ly, 16.0);
+      cairo_pattern_add_color_stop_rgb(g, 0.0, 1.0, 0.74, 0.68);
+      cairo_pattern_add_color_stop_rgb(g, 0.30, 0.97, 0.23, 0.21);
+      cairo_pattern_add_color_stop_rgb(g, 0.75, 0.58, 0.045, 0.05);
+      cairo_pattern_add_color_stop_rgb(g, 1.0, 0.18, 0.012, 0.02);
+      cairo_arc(cr, lx, ly, 16.0, 0, 2 * kPi);
       cairo_set_source(cr, g);
       cairo_fill(cr);
       cairo_pattern_destroy(g);
-      cairo_set_source_rgba(cr, 1.0, 0.86, 0.82, 0.80);
-      cairo_arc(cr, lx - 3.1, ly - 3.6, 1.9, 0, 2 * kPi);
+      cairo_set_source_rgba(cr, 1.0, 0.88, 0.84, 0.82);
+      cairo_arc(cr, lx - 4.8, ly - 5.2, 2.8, 0, 2 * kPi);
       cairo_fill(cr);
     } else {
       cairo_set_source_rgb(cr, 0.10, 0.025, 0.025);
-      cairo_arc(cr, lx, ly, 10.2, 0, 2 * kPi);
+      cairo_arc(cr, lx, ly, 16.0, 0, 2 * kPi);
       cairo_fill(cr);
     }
     cairo_set_source_rgba(cr, 0.72, 0.75, 0.78, 0.55);
     cairo_set_line_width(cr, 1.1);
-    cairo_arc(cr, lx, ly, 10.4, 0, 2 * kPi);
+    cairo_arc(cr, lx, ly, 16.4, 0, 2 * kPi);
     cairo_stroke(cr);
   }
 
