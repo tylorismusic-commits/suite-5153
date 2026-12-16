@@ -102,29 +102,35 @@ int main(int argc, char** argv) {
   click(panel, s, st, 360, 95);
   CHECK(st.page == 2);
 
-  // IR picker: select I Am Ready into slot A.
-  click(panel, s, st, 600, 288);
+  // IR picker: click the Slot A name on the pedal screen, choose I Am Ready.
+  click(panel, s, st, 700, 355);
   CHECK(st.irOpen);
+  CHECK(st.irSlot == 0);
   click(panel, s, st, 600, 326); // row for I Am Ready (index 1)
   CHECK(!st.irOpen);
   CHECK(std::lround(s.get(P_CAB_A_IR)) == 1);
 
-  // Selecting slot B via picker enables B.
-  click(panel, s, st, 1360, 288); // SELECT IR in slot B
+  // Clicking the Slot B screen row opens its browser and enables B.
+  click(panel, s, st, 700, 382);
   CHECK(st.irOpen && st.irSlot == 1);
   click(panel, s, st, 600, 326);
   CHECK(std::lround(s.get(P_CAB_B_IR)) == 1);
   CHECK(std::lround(s.get(P_CAB_B_ON)) == 1);
   CHECK(!st.irOpen);
 
-  // Time page and bypass toggles.
+  // Time page: two Levitate footswitches and six knobs.
   click(panel, s, st, 520, 95);
   CHECK(st.page == 3);
-  click(panel, s, st, 483, 344); // Delay Digital mode
-  CHECK(std::lround(s.get(P_DELAY_MODE)) == 2);
-  click(panel, s, st, 1610, 267); // outside; ignored
-  click(panel, s, st, 665, 267);  // Delay ON
+  click(panel, s, st, 1130, 825); // Delay footswitch
   CHECK(std::lround(s.get(P_DELAY_ON)) == 1);
+  click(panel, s, st, 450, 825);  // Reverb footswitch
+  CHECK(std::lround(s.get(P_REVERB_ON)) == 1);
+  const double oldDry = s.get(P_DELAY_DRY);
+  drag(1250, 370, -60); // Dry knob
+  CHECK(s.get(P_DELAY_DRY) < oldDry - 0.2);
+  const double oldWet = s.get(P_DELAY_MIX);
+  drag(1010, 370, 60); // Wet knob
+  CHECK(s.get(P_DELAY_MIX) > oldWet + 0.2);
 
   // Drop import: copies into the per-user folder, bumps the revision and
   // selects the new user IR.

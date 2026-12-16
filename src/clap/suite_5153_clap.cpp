@@ -518,35 +518,44 @@ bool stateSave(const clap_plugin_t* p, const clap_ostream_t* stream) {
   double values[P_COUNT];
   for (uint32_t i = 0; i < P_COUNT; ++i) values[i] = s->shared.get(i);
   const double scale = s->editor.scale();
-  constexpr double kMagic = 0x35313533; // "5153"
-  const int64_t n1 = stream->write(stream, &kMagic, sizeof(kMagic));
-  const int64_t n2 = stream->write(stream, values, sizeof(values));
-  const int64_t n3 = stream->write(stream, &scale, sizeof(scale));
-  return n1 == static_cast<int64_t>(sizeof(kMagic)) &&
-         n2 == static_cast<int64_t>(sizeof(values)) &&
-         n3 == static_cast<int64_t>(sizeof(scale));
+  struct Header {
+    uint32_t magic;
+    uint32_t version;
+    uint32_t count;
+  } header{0x35313533u, 2u, static_cast<uint32_t>(P_COUNT)};
+  const int64_t n0 = stream->write(stream, &header, sizeof(header));
+  const int64_t n1 = stream->write(stream, values, sizeof(values));
+  const int64_t n2 = stream->write(stream, &scale, sizeof(scale));
+  return n0 == static_cast<int64_t>(sizeof(header)) &&
+         n1 == static_cast<int64_t>(sizeof(values)) &&
+         n2 == static_cast<int64_t>(sizeof(scale));
 }
 
 bool stateLoad(const clap_plugin_t* p, const clap_istream_t* stream) {
   Plugin* s = self(p);
-  double magic = 0.0;
-  const int64_t m = stream->read(stream, &magic, sizeof(magic));
-  if (m == static_cast<int64_t>(sizeof(magic)) && magic == 0x35313533) {
-    double values[P_COUNT];
-    if (stream->read(stream, values, sizeof(values)) !=
-        static_cast<int64_t>(sizeof(values))) return false;
-    for (uint32_t i = 0; i < P_COUNT; ++i) s->shared.setFromHost(i, values[i]);
-  } else {
-    // Compatibility with a raw values+scale state (no magic).
-    double values[P_COUNT];
-    std::memcpy(values, &magic, sizeof(magic));
-    const int64_t rest = stream->read(stream, reinterpret_cast<char*>(values) + sizeof(magic),
-                                      sizeof(values) - sizeof(magic));
-    if (rest != static_cast<int64_t>(sizeof(values) - sizeof(magic))) return false;
-    for (uint32_t i = 0; i < P_COUNT; ++i) s->shared.setFromHost(i, values[i]);
+  struct Header {
+    uint32_t magic;
+    uint32_t version;
+    uint32_t count;
+  } header{};
+  if (stream->read(stream, &header, sizeof(header)) !=
+      static_cast<int64_t>(sizeof(header))) {
+    return false;
   }
+  // An older alpha build saved a different parameter list. Never reinterpret
+  // its values across shifted indices; ignore it so defaults load cleanly.
+  if (header.magic != 0x35313533u) return false;
+  if (header.version != 2u || header.count != P_COUNT) return true;
+
+  double values[P_COUNT];
+  if (stream->read(stream, values, sizeof(values)) !=
+      static_cast<int64_t>(sizeof(values))) {
+    return false;
+  }
+  for (uint32_t i = 0; i < P_COUNT; ++i) s->shared.setFromHost(i, values[i]);
   double scale = 0.0;
-  if (stream->read(stream, &scale, sizeof(scale)) == static_cast<int64_t>(sizeof(scale)) &&
+  if (stream->read(stream, &scale, sizeof(scale)) ==
+          static_cast<int64_t>(sizeof(scale)) &&
       scale > 0.0) {
     s->editor.resize(scale);
   }

@@ -189,9 +189,9 @@ private:
   cairo_surface_t* grain_ = nullptr;
   cairo_surface_t* headSurf_ = nullptr;
   cairo_surface_t* knobSurf_ = nullptr;
-  cairo_surface_t* btn12Surf_ = nullptr;
-  cairo_surface_t* btn3Surf_ = nullptr;
-  cairo_surface_t* ledSurf_ = nullptr;
+  cairo_surface_t* silverKnobSurf_ = nullptr;
+  cairo_surface_t* pedalButtonSurf_ = nullptr;
+  cairo_surface_t* irPedalSurf_ = nullptr;
   void* ft_ = nullptr;
   void* ftFace_ = nullptr;
   cairo_font_face_t* font_ = nullptr;

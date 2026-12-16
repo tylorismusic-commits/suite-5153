@@ -55,7 +55,8 @@ struct Controls {
   float delayFeedback = 0.42f;
   float delayTone = 0.45f;
   float delayMod = 0.20f;
-  float delayMix = 0.25f;
+  float delayMix = 0.25f; // Wet level (Levitate "WET")
+  float delayDry = 1.0f;  // Dry level (Levitate "DRY")
 
   bool reverbOn = false;
   int reverbMode = 0; // 0 Plate, 1 Room, 2 Spring

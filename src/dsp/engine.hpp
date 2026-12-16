@@ -115,19 +115,19 @@ public:
     tc.feedback = c.delayFeedback;
     tc.wow = c.delayMod;
     tc.tone = c.delayTone;
-    tc.mix = c.delayMix;
+    tc.mix = 1.0f;  // engine runs the delay fully wet, then applies Wet/Dry
     tape_.setControls(tc);
     stomp::modules::AnalogDelayControls ac;
     ac.time = c.delayTime;
     ac.feedback = c.delayFeedback;
     ac.tone = c.delayTone;
-    ac.mix = c.delayMix;
+    ac.mix = 1.0f;
     analog_.setControls(ac);
     stomp::modules::DigitalDelayControls dc2;
     dc2.time = c.delayTime;
     dc2.feedback = c.delayFeedback;
     dc2.tone = c.delayTone;
-    dc2.mix = c.delayMix;
+    dc2.mix = 1.0f;
     digital_.setControls(dc2);
 
     // Reverb.
@@ -232,9 +232,13 @@ public:
           latencyDelay_.process(l, r);
         }
         if (controls_.delayOn) {
-          if (controls_.delayMode == 0) tape_.process(l, r);
-          else if (controls_.delayMode == 1) analog_.process(l, r);
-          else digital_.process(l, r);
+          const float dryL = l, dryR = r;
+          float wetL = l, wetR = r;
+          if (controls_.delayMode == 0) tape_.process(wetL, wetR);
+          else if (controls_.delayMode == 1) analog_.process(wetL, wetR);
+          else digital_.process(wetL, wetR);
+          l = dryL * controls_.delayDry + wetL * controls_.delayMix;
+          r = dryR * controls_.delayDry + wetR * controls_.delayMix;
         }
         if (controls_.reverbOn) {
           if (controls_.reverbMode == 0) plate_.process(l, r);

@@ -45,6 +45,7 @@ inline bool isNormalizedPercent(uint32_t id) {
     case P_DELAY_TONE:
     case P_DELAY_MOD:
     case P_DELAY_MIX:
+    case P_DELAY_DRY:
     case P_REVERB_DECAY:
     case P_REVERB_TONE:
     case P_REVERB_MIX:
@@ -65,7 +66,8 @@ inline std::string formatParamValue(const Shared&, uint32_t id, double value) {
   char buf[64];
   if (s.toggled) return value > 0.5 ? "On" : "Off";
   if (id == P_DELAY_TIME) {
-    std::snprintf(buf, sizeof(buf), "%.0f ms", value * 1100.0);
+    // Matches pedal-dsp DelayCore: 20 ms + 980 ms * time.
+    std::snprintf(buf, sizeof(buf), "%.0f ms", 20.0 + 980.0 * value);
     return buf;
   }
   if (id == P_CAB_A_PAN || id == P_CAB_B_PAN) {
@@ -130,7 +132,7 @@ inline bool parseParamValue(const Shared&, uint32_t id,
   double v = std::strtod(text.c_str(), &end);
   if (end == text.c_str()) return false;
   if (id == P_DELAY_TIME && text.find("ms") != std::string::npos) {
-    v /= 1100.0;
+    v = (v - 20.0) / 980.0;
   } else if (isNormalizedPercent(id) && end && *end == '%') {
     v /= 100.0;
   }

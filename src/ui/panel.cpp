@@ -76,9 +76,9 @@ Panel::~Panel() {
   if (grain_) cairo_surface_destroy(grain_);
   if (headSurf_) cairo_surface_destroy(headSurf_);
   if (knobSurf_) cairo_surface_destroy(knobSurf_);
-  if (btn12Surf_) cairo_surface_destroy(btn12Surf_);
-  if (btn3Surf_) cairo_surface_destroy(btn3Surf_);
-  if (ledSurf_) cairo_surface_destroy(ledSurf_);
+  if (silverKnobSurf_) cairo_surface_destroy(silverKnobSurf_);
+  if (pedalButtonSurf_) cairo_surface_destroy(pedalButtonSurf_);
+  if (irPedalSurf_) cairo_surface_destroy(irPedalSurf_);
   if (font_ && font_ != fallbackFont_) cairo_font_face_destroy(font_);
   if (fallbackFont_) cairo_font_face_destroy(fallbackFont_);
   if (ftFace_) FT_Done_Face(static_cast<FT_Face>(ftFace_));
@@ -120,9 +120,9 @@ void Panel::loadFont(const std::string& resourceDir) {
     };
     if (!headSurf_) headSurf_ = load("ui/amp/head.png");
     if (!knobSurf_) knobSurf_ = load("ui/amp/knob.png");
-    if (!btn12Surf_) btn12Surf_ = load("ui/amp/button_1_2.png");
-    if (!btn3Surf_) btn3Surf_ = load("ui/amp/button_3.png");
-    if (!ledSurf_) ledSurf_ = load("ui/amp/led_red.png");
+    if (!silverKnobSurf_) silverKnobSurf_ = load("ui/controls/knob_silver.png");
+    if (!pedalButtonSurf_) pedalButtonSurf_ = load("ui/controls/pedal_button.png");
+    if (!irPedalSurf_) irPedalSurf_ = load("ui/cab/ir_pedal.png");
   }
   Shared dummy;
   scanLibrary(dummy);
@@ -420,13 +420,13 @@ void Panel::layout(const Shared& shared, const PanelState& state) {
     w.kind = Kind::ChannelButton;
     w.param = P_CHANNEL;
     w.value = 0;
-    w.x = sx(522.5); w.y = sy(606.8); w.w = 32; w.h = 32; w.r = 16; w.label = "ONE / TWO";
+    w.x = sx(524.8); w.y = sy(606.0); w.w = 28; w.h = 28; w.r = 14; w.label = "ONE / TWO";
     widgets_.push_back(w);
     w = Widget{};
     w.kind = Kind::ChannelButton;
     w.param = P_CHANNEL;
     w.value = 2;
-    w.x = sx(924.2); w.y = sy(606.3); w.w = 32; w.h = 32; w.r = 16; w.label = "THREE";
+    w.x = sx(929.5); w.y = sy(605.8); w.w = 28; w.h = 28; w.r = 14; w.label = "THREE";
     widgets_.push_back(w);
 
     addKnob(P_RESONANCE, 188, 900, 26, "RESONANCE", 2);
@@ -452,53 +452,44 @@ void Panel::layout(const Shared& shared, const PanelState& state) {
     addKnob(P_DRIVE_LEVEL, cx[2] + 92, 470, 34, "LEVEL");
     addToggle(P_DRIVE_ON, cx[2] - 32, 746, 64, 64, "808", 1);
   } else if (state.page == 2) {
-    addToggle(P_CAB_ON, 1360, 150, 140, 34, "CAB ON", 0);
-    addToggle(P_CAB_ALIGN, 1160, 150, 180, 34, "AUTO-ALIGN", 0);
-    const double cx[2] = {100, 860};
+    // IR-loader pedal. Inner screen is mapped from source (345..804, 182..246)
+    // at the image placement used by drawCabPage.
+    const double screenX = 621.0, screenY = 345.6, screenW = 367.2, rowH = 25.6;
+    (void)screenW;
     for (int s = 0; s < 2; ++s) {
       Widget b;
       b.kind = Kind::IrSelect;
       b.param = s == 0 ? P_CAB_A_IR : P_CAB_B_IR;
-      b.x = cx[s] + 436;
-      b.y = 270;
-      b.w = 170;
-      b.h = 38;
-      b.label = "SELECT IR";
+      b.variant = 1; // transparent screen-row target; text is drawn by drawCabPage
+      b.x = screenX;
+      b.y = screenY + s * rowH;
+      b.w = screenW;
+      b.h = rowH;
+      b.label = s == 0 ? "SLOT A NAME" : "SLOT B NAME";
       widgets_.push_back(b);
-
-      addKnob(s == 0 ? P_CAB_A_LEVEL : P_CAB_B_LEVEL,
-              cx[s] + 175, 440, 42, "LEVEL");
-      addKnob(s == 0 ? P_CAB_A_PAN : P_CAB_B_PAN,
-              cx[s] + 445, 440, 42, "PAN");
-      addToggle(s == 0 ? P_CAB_A_PHASE : P_CAB_B_PHASE,
-                cx[s] + 110, 555, 160, 34, "PHASE", 0);
-      if (s == 1) {
-        addToggle(P_CAB_B_ON, cx[s] + 350, 555, 170, 34, "SLOT B ON", 0);
-      }
     }
+    // Four cab knobs sit on the pedal body below the display.
+    addKnob(P_CAB_A_LEVEL, 506, 520, 36, "LEVEL A");
+    addKnob(P_CAB_A_PAN, 706, 520, 36, "PAN A");
+    addKnob(P_CAB_B_LEVEL, 906, 520, 36, "LEVEL B");
+    addKnob(P_CAB_B_PAN, 1106, 520, 36, "PAN B");
+    // Blend/alignment/polarity pills and the pedal's cab bypass switch.
+    addToggle(P_CAB_A_PHASE, 503, 652, 144, 34, "PHASE A", 0);
+    addToggle(P_CAB_B_PHASE, 657, 652, 144, 34, "PHASE B", 0);
+    addToggle(P_CAB_B_ON, 811, 652, 144, 34, "SLOT B ON", 0);
+    addToggle(P_CAB_ALIGN, 965, 652, 170, 34, "AUTO-ALIGN", 0);
+    addToggle(P_CAB_ON, 772, 758, 68, 68, "CAB", 1);
   } else {
-    // Delay / reverb cards.
-    addToggle(P_DELAY_ON, 610, 250, 110, 34, "ON", 0);
-    addToggle(P_REVERB_ON, 1350, 250, 110, 34, "ON", 0);
-    static const char* kD[3] = {"TAPE", "ANALOG", "DIGITAL"};
-    static const char* kR[3] = {"PLATE", "ROOM", "SPRING"};
-    for (int i = 0; i < 3; ++i) {
-      addMode(P_DELAY_MODE, 140 + i * 140, 326, 126, 36, kD[i], i);
-      addMode(P_REVERB_MODE, 880 + i * 140, 326, 126, 36, kR[i], i);
-    }
-    struct Def { uint32_t p; const char* label; };
-    static const Def kDelays[5] = {{P_DELAY_TIME, "TIME"}, {P_DELAY_FEEDBACK, "FEEDBACK"},
-                                   {P_DELAY_TONE, "TONE"}, {P_DELAY_MOD, "WOW"},
-                                   {P_DELAY_MIX, "MIX"}};
-    for (int i = 0; i < 5; ++i) {
-      addKnob(kDelays[i].p, 180 + i * 125, 540, 40, kDelays[i].label);
-    }
-    struct RDef { uint32_t p; const char* label; };
-    static const RDef kRevs[3] = {{P_REVERB_DECAY, "DECAY"}, {P_REVERB_TONE, "TONE"},
-                                  {P_REVERB_MIX, "MIX"}};
-    for (int i = 0; i < 3; ++i) {
-      addKnob(kRevs[i].p, 980 + i * 190, 540, 46, kRevs[i].label);
-    }
+    // Sonicake Levitate-style reverb + delay pedal: six knobs and two
+    // footswitches. Silver knob assets use variant 3 for dark labels on cream.
+    addKnob(P_REVERB_MIX, 450, 350, 34, "REVERB", 3);
+    addKnob(P_DELAY_FEEDBACK, 690, 350, 34, "FEEDBACK", 3);
+    addKnob(P_DELAY_MIX, 1010, 370, 34, "WET", 3);
+    addKnob(P_DELAY_DRY, 1250, 370, 34, "DRY", 3);
+    addKnob(P_REVERB_DECAY, 450, 545, 34, "DECAY", 3);
+    addKnob(P_DELAY_TIME, 690, 545, 34, "TIME", 3);
+    addToggle(P_REVERB_ON, 416, 791, 68, 68, "", 1);
+    addToggle(P_DELAY_ON, 1096, 791, 68, 68, "", 1);
   }
 
   if (state.irOpen) {
@@ -1014,11 +1005,10 @@ void Panel::drawAmpPage(cairo_t* cr, const Shared& shared, const PanelState& sta
     }
   };
   // 1/2 SELECT: upper LED is Ch 2 (blue), lower LED is Ch 1 (green).
-  drawLed(522.5, 624.5, kBlue, ch == 1);
-  drawLed(522.5, 644.5, kGreen, ch == 0);
-  // THREE SELECT: upper lens stays dark; lower LED is Ch 3 (red).
-  drawLed(924.2, 623.7, Col{0.55, 0.55, 0.55}, false);
-  drawLed(924.2, 642.5, kRed, ch == 2);
+  drawLed(524.6, 624.8, kBlue, ch == 1);
+  drawLed(524.6, 643.5, kGreen, ch == 0);
+  // THREE SELECT has one red LED; the upper lens was removed from the art.
+  drawLed(929.2, 642.4, kRed, ch == 2);
 
   // Lower control strip.
   fillRound(cr, 100, 848, 260, 100, 10, 0.075, 0.088, 0.105, 1.0);
@@ -1077,85 +1067,126 @@ void Panel::drawPedalPage(cairo_t* cr, const Shared& shared, const PanelState& s
 }
 
 void Panel::drawCabPage(cairo_t* cr, const Shared& shared, const PanelState& state) const {
-  (void)state;
   text(cr, "CAB", 40, 172, 27, 0, kText.r, kText.g, kText.b, true);
-  text(cr, "DUAL IR LOADER  ·  REAL IRs ONLY", 42, 194, 10, 0,
+  text(cr, "FICTIONAL IR LOADER PEDAL  ·  REAL IRs ONLY", 42, 194, 10, 0,
        kDim.r, kDim.g, kDim.b, false, true);
 
-  const double cx[2] = {100, 860};
-  const uint32_t params[2] = {P_CAB_A_IR, P_CAB_B_IR};
-  for (int s = 0; s < 2; ++s) {
-    cairo_pattern_t* g = cairo_pattern_create_linear(0, 240, 0, 670);
-    cairo_pattern_add_color_stop_rgb(g, 0.0, 0.115, 0.134, 0.158);
-    cairo_pattern_add_color_stop_rgb(g, 1.0, 0.062, 0.074, 0.090);
-    roundRect(cr, cx[s], 240, 640, 430, 16);
-    cairo_set_source(cr, g);
+  // The IR-loader pedal is placed at (345,200) at 0.80 scale.
+  const double px = 345.0, py = 200.0, sc = 0.80;
+  if (irPedalSurf_) {
+    // Soft shadow under the enclosure.
+    cairo_save(cr);
+    cairo_translate(cr, 806, 884);
+    cairo_scale(cr, 1.0, 0.065);
+    cairo_new_path(cr);
+    cairo_set_source_rgba(cr, 0, 0, 0, 0.55);
+    cairo_arc(cr, 0, 0, 410, 0, 2 * kPi);
     cairo_fill(cr);
-    cairo_pattern_destroy(g);
-    strokeRound(cr, cx[s], 240, 640, 430, 16, kLine2.r, kLine2.g, kLine2.b, 0.75, 1.0);
-    fillRound(cr, cx[s] + 30, 258, 4, 34, 2, kMint.r, kMint.g, kMint.b, 0.85);
-    text(cr, s == 0 ? "SLOT A" : "SLOT B", cx[s] + 46, 282, 21, 0,
-         kText.r, kText.g, kText.b, true);
-    text(cr, s == 0 ? "PRIMARY IR" : "BLEND IR", cx[s] + 46, 300, 9.5, 0,
-         kDim.r, kDim.g, kDim.b, false, true);
-    const int idx = std::clamp(static_cast<int>(std::lround(shared.get(params[s]))),
-                               0, std::max(0, static_cast<int>(irs_.size()) - 1));
-    if (!irs_.empty() && idx < static_cast<int>(irs_.size())) {
-      text(cr, ellipsize(irs_[static_cast<size_t>(idx)].name, 32), cx[s] + 30, 345, 19, 0,
-           kText.r, kText.g, kText.b, false, true);
-      text(cr, irs_[static_cast<size_t>(idx)].group, cx[s] + 30, 365, 10, 0,
-           kMint.r, kMint.g, kMint.b, false, true);
-    } else {
-      text(cr, "No IR selected", cx[s] + 30, 345, 19, 0, kDim.r, kDim.g, kDim.b);
-    }
-    text(cr, s == 0 ? "Level A and Level B set the blend." : "Enable Slot B to blend two real IRs.",
-          cx[s] + 30, 640, 10.5, 0, kDim2.r, kDim2.g, kDim2.b);
+    cairo_restore(cr);
+    drawImage(cr, irPedalSurf_, px, py, 1152.0 * sc, 864.0 * sc);
+  } else {
+    fillRound(cr, px + 40, py + 30, 840, 660, 26, 0.08, 0.09, 0.11, 1.0);
+    strokeRound(cr, px + 40, py + 30, 840, 660, 26, kLine2.r, kLine2.g, kLine2.b, 0.8, 1.2);
   }
 
-  // Middle badge.
-  fillRound(cr, 770, 420, 60, 60, 30, 0.10, 0.13, 0.16, 1.0);
-  strokeRound(cr, 770, 420, 60, 60, 30, kMint.r, kMint.g, kMint.b, 0.35, 1.0);
-  text(cr, "A", 799, 444, 13, 1, kMint.r, kMint.g, kMint.b, false, true);
-  text(cr, "+", 800, 461, 13, 1, kDim.r, kDim.g, kDim.b, false, true);
-  text(cr, "B", 800, 475, 13, 1, kMint.r, kMint.g, kMint.b, false, true);
+  // Live display over the baked screen recess (source x 345..804, y 182..246).
+  const double screenX = px + 345.0 * sc;
+  const double screenY = py + 182.0 * sc;
+  const double screenW = 459.0 * sc;
+  const double screenH = 64.0 * sc;
+  const double rowH = screenH * 0.5;
+  fillRound(cr, screenX, screenY, screenW, screenH, 4.5, 0.040, 0.050, 0.062, 1.0);
+  strokeRound(cr, screenX, screenY, screenW, screenH, 4.5, 0.28, 0.32, 0.37, 0.9, 1.0);
+  cairo_set_source_rgba(cr, 1, 1, 1, 0.05);
+  cairo_set_line_width(cr, 1.0);
+  cairo_move_to(cr, screenX + 8, screenY + 1.5);
+  cairo_line_to(cr, screenX + screenW - 8, screenY + 1.5);
+  cairo_stroke(cr);
 
-  text(cr, "BLEND = LEVEL A / LEVEL B  ·  AUTO-ALIGN DELAYS THE EARLIER IR BY ITS PEAK",
-       100, 725, 11, 0, kDim.r, kDim.g, kDim.b, false, true);
-  text(cr, "No simulated microphones, no generated IRs. Drop a WAV anywhere on the window to add a User IR.",
-       100, 750, 11, 0, kDim2.r, kDim2.g, kDim2.b);
-  text(cr, std::to_string(irs_.size()) + " IRs in the library", 1500, 750, 11, 2,
-       kDim2.r, kDim2.g, kDim2.b);
+  const uint32_t params[2] = {P_CAB_A_IR, P_CAB_B_IR};
+  for (int s = 0; s < 2; ++s) {
+    const double baseY = screenY + s * rowH + 17.5;
+    const bool selected = state.irSlot == s;
+    const Col badge = s == 0 ? kAmber : kMint;
+    if (selected) {
+      fillRound(cr, screenX + 4, screenY + s * rowH + 2, screenW - 8, rowH - 4,
+                3.0, badge.r, badge.g, badge.b, 0.14);
+    }
+    text(cr, s == 0 ? "A" : "B", screenX + 14, baseY, 13.5, 0,
+         badge.r, badge.g, badge.b, false, true);
+    std::string name = "No IR";
+    if (!irs_.empty()) {
+      const int idx = std::clamp(
+          static_cast<int>(std::lround(shared.get(params[s]))), 0,
+          static_cast<int>(irs_.size()) - 1);
+      name = irs_[static_cast<size_t>(idx)].name;
+    }
+    text(cr, ellipsize(name, 29), screenX + 34, baseY, 14.5, 0,
+         0.93, 0.92, 0.88, false, true);
+    text(cr, "›", screenX + screenW - 14, baseY + 1, 17, 2,
+         0.58, 0.63, 0.68, false, true);
+  }
+
+  text(cr, "Click either IR name on the screen to open the browser. Drop a WAV to add a User IR.",
+       40, 946, 11, 0, kDim2.r, kDim2.g, kDim2.b);
 }
 
 void Panel::drawTimePage(cairo_t* cr, const Shared& shared, const PanelState& state) const {
   (void)shared;
   (void)state;
   text(cr, "DELAY + REVERB", 40, 172, 27, 0, kText.r, kText.g, kText.b, true);
-  text(cr, "POST-CAB TIME EFFECTS", 42, 194, 10, 0, kDim.r, kDim.g, kDim.b, false, true);
+  text(cr, "SONICAKE LEVITATE-STYLE REVERB + DELAY", 42, 194, 10, 0,
+       kDim.r, kDim.g, kDim.b, false, true);
 
-  struct Card { double x; const char* title; const char* sub; };
-  const Card cards[2] = {{100, "DELAY", "TAPE / ANALOG / DIGITAL"},
-                         {840, "REVERB", "PLATE / ROOM / SPRING"}};
-  for (const auto& card : cards) {
-    cairo_pattern_t* g = cairo_pattern_create_linear(0, 230, 0, 850);
-    cairo_pattern_add_color_stop_rgb(g, 0.0, 0.116, 0.136, 0.160);
-    cairo_pattern_add_color_stop_rgb(g, 1.0, 0.060, 0.072, 0.088);
-    roundRect(cr, card.x, 230, 660, 620, 16);
-    cairo_set_source(cr, g);
-    cairo_fill(cr);
-    cairo_pattern_destroy(g);
-    strokeRound(cr, card.x, 230, 660, 620, 16, kLine2.r, kLine2.g, kLine2.b, 0.75, 1.0);
-    fillRound(cr, card.x + 34, 252, 4, 34, 2, kMint.r, kMint.g, kMint.b, 0.85);
-    text(cr, card.title, card.x + 50, 282, 24, 0, kText.r, kText.g, kText.b, true);
-    text(cr, card.sub, card.x + 50, 302, 9.5, 0, kDim.r, kDim.g, kDim.b, false, true);
-    cairo_set_source_rgba(cr, 0.40, 0.44, 0.49, 0.25);
-    cairo_set_line_width(cr, 1.0);
-    cairo_move_to(cr, card.x + 34, 386);
-    cairo_line_to(cr, card.x + 626, 386);
-    cairo_stroke(cr);
-  }
-  text(cr, "Delay and reverb sit after the cabinet. Both are bypassed at startup.",
-       40, 934, 11, 0, kDim2.r, kDim2.g, kDim2.b);
+  // Placeholder Levitate pedal face until the clean layered art is supplied.
+  const double px = 250.0, py = 200.0, pw = 1100.0, ph = 710.0;
+  cairo_save(cr);
+  cairo_translate(cr, 800, 916);
+  cairo_scale(cr, 1.0, 0.055);
+  cairo_new_path(cr);
+  cairo_set_source_rgba(cr, 0, 0, 0, 0.50);
+  cairo_arc(cr, 0, 0, 610, 0, 2 * kPi);
+  cairo_fill(cr);
+  cairo_restore(cr);
+
+  cairo_pattern_t* cream = cairo_pattern_create_linear(0, py, 0, py + ph);
+  cairo_pattern_add_color_stop_rgb(cream, 0.0, 0.855, 0.825, 0.665);
+  cairo_pattern_add_color_stop_rgb(cream, 0.55, 0.805, 0.775, 0.610);
+  cairo_pattern_add_color_stop_rgb(cream, 1.0, 0.735, 0.705, 0.545);
+  roundRect(cr, px, py, pw, ph, 22);
+  cairo_set_source(cr, cream);
+  cairo_fill(cr);
+  cairo_pattern_destroy(cream);
+  strokeRound(cr, px, py, pw, ph, 22, 0.30, 0.28, 0.20, 0.85, 1.6);
+  // Thin top highlight and bottom shade, like a folded pedal enclosure.
+  cairo_set_source_rgba(cr, 1.0, 0.98, 0.86, 0.28);
+  cairo_set_line_width(cr, 1.4);
+  cairo_move_to(cr, px + 24, py + 2.5);
+  cairo_line_to(cr, px + pw - 24, py + 2.5);
+  cairo_stroke(cr);
+
+  // Small corner markers from the reference pedal.
+  cairo_set_source_rgb(cr, 0.12, 0.18, 0.30);
+  cairo_move_to(cr, px + 46, py + 34);
+  cairo_line_to(cr, px + 58, py + 34);
+  cairo_line_to(cr, px + 52, py + 24);
+  cairo_close_path(cr);
+  cairo_fill(cr);
+  cairo_move_to(cr, px + pw - 46, py + 34);
+  cairo_line_to(cr, px + pw - 58, py + 34);
+  cairo_line_to(cr, px + pw - 52, py + 24);
+  cairo_close_path(cr);
+  cairo_fill(cr);
+
+  const Col navy{0.095, 0.170, 0.310};
+  text(cr, "LEVITATE", 1000, 690, 70, 1, navy.r, navy.g, navy.b, true);
+  text(cr, "SONICAKE", 800, 892, 21, 1, navy.r, navy.g, navy.b, true);
+  text(cr, "REVERB", 450, 768, 11, 1, navy.r, navy.g, navy.b, false, true);
+  text(cr, "DELAY", 1130, 768, 11, 1, navy.r, navy.g, navy.b, false, true);
+  text(cr, "HOLD FOR TRAIL", 504, 824, 9.5, 0, 0.20, 0.18, 0.13, false, true);
+  text(cr, "HOLD FOR TAP", 1076, 824, 9.5, 2, 0.20, 0.18, 0.13, false, true);
+  text(cr, "Placeholder face · final Levitate art pending", 40, 946, 10.5, 0,
+       kDim2.r, kDim2.g, kDim2.b);
 }
 
 void Panel::drawPage(cairo_t* cr, Shared& shared, const PanelState& state) const {
@@ -1173,73 +1204,83 @@ void Panel::drawPage(cairo_t* cr, Shared& shared, const PanelState& state) const
 
 void Panel::drawKnob(cairo_t* cr, const Widget& w, double value, bool active) const {
   (void)active;
-  // Tre Suite flat knob style (style 3): dark matte body, subtle track ring,
-  // amber value arc, crisp white clockhand. Used for every non-face control.
+  // Tre Suite flat-knob language with a realistic brushed-silver knob asset.
+  // The track/value arc and label/readout placement match Tre Suite style 3.
   const ParamSpec& def = kParamSpecs[w.param];
   const double span = std::max(def.max - def.min, 1.0e-9);
   const double norm = clamp01d((value - def.min) / span);
-  const double angle = (135.0 + 270.0 * norm) * kPi / 180.0;
   const double cx = w.x;
   const double cy = w.y;
   const double r = w.r;
+  const bool lightPanel = w.variant == 3;
 
   cairo_new_path(cr);
-  cairo_set_source_rgba(cr, 1, 1, 1, 0.12);
+  if (lightPanel) cairo_set_source_rgba(cr, 0.12, 0.14, 0.17, 0.34);
+  else cairo_set_source_rgba(cr, 1, 1, 1, 0.12);
   cairo_set_line_width(cr, 2.2);
   cairo_arc(cr, cx, cy, r + 3.2, 135.0 * kPi / 180.0,
             405.0 * kPi / 180.0);
   cairo_stroke(cr);
 
-  double startAngle = 135.0 * kPi / 180.0;
-  if (def.min < 0.0 && def.max > 0.0) {
-    const double zeroNorm = clamp01d((0.0 - def.min) / (def.max - def.min));
-    startAngle = (135.0 + 270.0 * zeroNorm) * kPi / 180.0;
-  }
-  cairo_set_source_rgba(cr, 0.94, 0.78, 0.50, 0.96);
+  const double startAngle = 135.0 * kPi / 180.0;
+  const double endAngle = (135.0 + 270.0 * norm) * kPi / 180.0;
+  cairo_new_path(cr);
+  if (lightPanel) cairo_set_source_rgba(cr, 0.10, 0.19, 0.32, 0.96);
+  else cairo_set_source_rgba(cr, 0.94, 0.78, 0.50, 0.96);
   cairo_set_line_width(cr, 2.4);
-  if (angle >= startAngle) {
-    cairo_arc(cr, cx, cy, r + 3.2, startAngle, angle);
+  if (endAngle >= startAngle) cairo_arc(cr, cx, cy, r + 3.2, startAngle, endAngle);
+  else cairo_arc_negative(cr, cx, cy, r + 3.2, startAngle, endAngle);
+  cairo_stroke(cr);
+
+  // Soft shadow under the physical knob.
+  cairo_new_path(cr);
+  cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, lightPanel ? 0.30 : 0.48);
+  cairo_arc(cr, cx + 1.5, cy + 3.2, r * 1.02, 0, 2 * kPi);
+  cairo_fill(cr);
+
+  if (silverKnobSurf_) {
+    // The sprite was pre-rotated so its dark pointer is at 12 o'clock.
+    const double angle = (-135.0 + 270.0 * norm) * kPi / 180.0;
+    drawRotatedSprite(cr, silverKnobSurf_, cx, cy, (2.0 * r * 1.035) / 256.0,
+                      128.0, 128.0, angle);
+  } else if (knobSurf_) {
+    const double angle = (-135.0 + 270.0 * norm) * kPi / 180.0;
+    drawRotatedSprite(cr, knobSurf_, cx, cy, (2.0 * r) / 256.0, 128.0, 128.0, angle);
   } else {
-    cairo_arc_negative(cr, cx, cy, r + 3.2, startAngle, angle);
+    // Last-resort Cairo cap.
+    const double angle = (135.0 + 270.0 * norm) * kPi / 180.0;
+    cairo_new_path(cr);
+    cairo_set_source_rgba(cr, 0.05, 0.06, 0.075, 0.98);
+    cairo_arc(cr, cx, cy, r, 0, 2 * kPi);
+    cairo_fill(cr);
+    cairo_set_source_rgba(cr, 1, 1, 1, 0.28);
+    cairo_set_line_width(cr, 1.1);
+    cairo_arc(cr, cx, cy, r, 0, 2 * kPi);
+    cairo_stroke(cr);
+    cairo_set_source_rgba(cr, 0.98, 0.97, 0.94, 1.0);
+    cairo_set_line_width(cr, 2.2);
+    cairo_move_to(cr, cx + std::cos(angle) * r * 0.24, cy + std::sin(angle) * r * 0.24);
+    cairo_line_to(cr, cx + std::cos(angle) * r * 0.74, cy + std::sin(angle) * r * 0.74);
+    cairo_stroke(cr);
   }
-  cairo_stroke(cr);
-
-  cairo_set_source_rgba(cr, 0.05, 0.06, 0.075, 0.98);
-  cairo_arc(cr, cx, cy, r, 0, 2 * kPi);
-  cairo_fill(cr);
-  cairo_set_source_rgba(cr, 1, 1, 1, 0.28);
-  cairo_set_line_width(cr, 1.1);
-  cairo_arc(cr, cx, cy, r, 0, 2 * kPi);
-  cairo_stroke(cr);
-
-  cairo_set_source_rgba(cr, 0.13, 0.145, 0.17, 1.0);
-  cairo_arc(cr, cx, cy, r * 0.78, 0, 2 * kPi);
-  cairo_fill(cr);
-  cairo_set_source_rgba(cr, 1, 1, 1, 0.14);
-  cairo_set_line_width(cr, 0.9);
-  cairo_arc(cr, cx, cy, r * 0.78, 0, 2 * kPi);
-  cairo_stroke(cr);
-
-  cairo_set_source_rgba(cr, 0.98, 0.97, 0.94, 1.0);
-  cairo_set_line_width(cr, 2.2);
-  cairo_move_to(cr, cx + std::cos(angle) * r * 0.24,
-                cy + std::sin(angle) * r * 0.24);
-  cairo_line_to(cr, cx + std::cos(angle) * r * 0.74,
-                cy + std::sin(angle) * r * 0.74);
-  cairo_stroke(cr);
 
   const std::string label = w.label && *w.label ? w.label : def.name;
-  text(cr, label, cx, cy - r - 15.0, 9.0, 1, 0.95, 0.82, 0.58, false, true);
   static const Shared kFormatOnly;
   const std::string readout = formatParamValue(kFormatOnly, w.param, value);
-  text(cr, readout, cx, cy + r + 19.0, 11.5, 1, 0.94, 0.86, 0.68, false, true);
+  if (lightPanel) {
+    text(cr, label, cx, cy - r - 15.0, 9.5, 1, 0.11, 0.17, 0.28, false, true);
+    text(cr, readout, cx, cy + r + 19.0, 11.5, 1, 0.10, 0.15, 0.26, false, true);
+  } else {
+    text(cr, label, cx, cy - r - 15.0, 9.0, 1, 0.95, 0.82, 0.58, false, true);
+    text(cr, readout, cx, cy + r + 19.0, 11.5, 1, 0.94, 0.86, 0.68, false, true);
+  }
 }
 
 void Panel::drawFaceKnob(cairo_t* cr, const Widget& w, const Shared& shared) const {
   const double norm = normValue(shared, w.param);
   const double angle = (-135.0 + 270.0 * norm) * kPi / 180.0;
   if (knobSurf_) {
-    drawRotatedSprite(cr, knobSurf_, w.x, w.y, 1.05, 23.6, 42.0, angle);
+    drawRotatedSprite(cr, knobSurf_, w.x, w.y, 0.34, 128.0, 128.0, angle);
   } else {
     // Fallback: a small dark pointer over the generated face.
     cairo_set_source_rgb(cr, 0.06, 0.07, 0.08);
@@ -1262,30 +1303,52 @@ void Panel::drawToggle(cairo_t* cr, const Widget& w, bool on) const {
     const double cx = w.x + w.w * 0.5;
     const double cy = w.y + w.h * 0.5;
     const double r = w.r;
-    cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.40);
-    cairo_arc(cr, cx, cy + 4, r + 3, 0, 2 * kPi);
-    cairo_fill(cr);
-    cairo_set_source_rgba(cr, 0.20, 0.23, 0.27, 1.0);
-    cairo_arc(cr, cx, cy, r + 4, 0, 2 * kPi);
-    cairo_fill(cr);
-    cairo_pattern_t* g = cairo_pattern_create_radial(cx - r * 0.35, cy - r * 0.4, r * 0.1,
-                                                     cx, cy, r);
-    if (on) {
-      cairo_pattern_add_color_stop_rgb(g, 0.0, 0.72, 0.95, 0.83);
-      cairo_pattern_add_color_stop_rgb(g, 1.0, 0.14, 0.43, 0.34);
+    cairo_new_path(cr);
+    if (pedalButtonSurf_) {
+      // Realistic stomp switch: drop shadow, on-state halo, then the silver
+      // pedal-button asset, all centred on the same switch geometry.
+      cairo_set_source_rgba(cr, 0, 0, 0, 0.48);
+      cairo_arc(cr, cx + 1.5, cy + 5.0, r + 4.5, 0, 2 * kPi);
+      cairo_fill(cr);
+      if (on) {
+        cairo_set_source_rgba(cr, kMint.r, kMint.g, kMint.b, 0.22);
+        cairo_arc(cr, cx, cy, r + 8.0, 0, 2 * kPi);
+        cairo_fill(cr);
+      }
+      const double size = w.w * 1.08;
+      drawImage(cr, pedalButtonSurf_, cx - size * 0.5, cy - size * 0.5, size, size);
+      cairo_new_path(cr);
+      cairo_set_source_rgba(cr, on ? kMint.r : 0.62, on ? kMint.g : 0.66,
+                            on ? kMint.b : 0.71, on ? 0.98 : 0.45);
+      cairo_set_line_width(cr, on ? 2.2 : 1.1);
+      cairo_arc(cr, cx, cy, r + 2.8, 0, 2 * kPi);
+      cairo_stroke(cr);
     } else {
-      cairo_pattern_add_color_stop_rgb(g, 0.0, 0.48, 0.52, 0.56);
-      cairo_pattern_add_color_stop_rgb(g, 1.0, 0.13, 0.15, 0.18);
+      cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.40);
+      cairo_arc(cr, cx, cy + 4, r + 3, 0, 2 * kPi);
+      cairo_fill(cr);
+      cairo_set_source_rgba(cr, 0.20, 0.23, 0.27, 1.0);
+      cairo_arc(cr, cx, cy, r + 4, 0, 2 * kPi);
+      cairo_fill(cr);
+      cairo_pattern_t* g = cairo_pattern_create_radial(cx - r * 0.35, cy - r * 0.4, r * 0.1,
+                                                       cx, cy, r);
+      if (on) {
+        cairo_pattern_add_color_stop_rgb(g, 0.0, 0.72, 0.95, 0.83);
+        cairo_pattern_add_color_stop_rgb(g, 1.0, 0.14, 0.43, 0.34);
+      } else {
+        cairo_pattern_add_color_stop_rgb(g, 0.0, 0.48, 0.52, 0.56);
+        cairo_pattern_add_color_stop_rgb(g, 1.0, 0.13, 0.15, 0.18);
+      }
+      cairo_arc(cr, cx, cy, r, 0, 2 * kPi);
+      cairo_set_source(cr, g);
+      cairo_fill(cr);
+      cairo_pattern_destroy(g);
+      cairo_set_source_rgba(cr, on ? kMint.r : 0.6, on ? kMint.g : 0.65,
+                            on ? kMint.b : 0.7, on ? 1.0 : 0.5);
+      cairo_set_line_width(cr, on ? 2.0 : 1.0);
+      cairo_arc(cr, cx, cy, r + 4, 0, 2 * kPi);
+      cairo_stroke(cr);
     }
-    cairo_arc(cr, cx, cy, r, 0, 2 * kPi);
-    cairo_set_source(cr, g);
-    cairo_fill(cr);
-    cairo_pattern_destroy(g);
-    cairo_set_source_rgba(cr, on ? kMint.r : 0.6, on ? kMint.g : 0.65,
-                          on ? kMint.b : 0.7, on ? 1.0 : 0.5);
-    cairo_set_line_width(cr, on ? 2.0 : 1.0);
-    cairo_arc(cr, cx, cy, r + 4, 0, 2 * kPi);
-    cairo_stroke(cr);
     if (w.label && *w.label) {
       text(cr, w.label, cx, cy + r + 28, 12, 1, on ? kMint.r : kDim.r,
            on ? kMint.g : kDim.g, on ? kMint.b : kDim.b, false, true);
@@ -1392,22 +1455,16 @@ void Panel::drawWidget(cairo_t* cr, const Widget& w, const Shared& shared,
     case Kind::ChannelTab:
       drawChannelTab(cr, w, std::clamp(static_cast<int>(std::lround(shared.get(P_CHANNEL))), 0, 2));
       break;
-    case Kind::ChannelButton: {
-      const bool two = std::lround(w.value) == 0;
-      cairo_surface_t* surf = two ? btn12Surf_ : btn3Surf_;
-      if (surf) {
-        drawImage(cr, surf, w.x - 16, w.y - 15, 32, 30);
-      } else {
-        fillRound(cr, w.x - 14, w.y - 12, 28, 24, 5, 0.08, 0.10, 0.12, 1.0);
-        strokeRound(cr, w.x - 14, w.y - 12, 28, 24, 5, kLine2.r, kLine2.g, kLine2.b, 0.8, 1.0);
-      }
+    case Kind::ChannelButton:
+      // The physical SELECT button is part of the face-plate art; the widget
+      // is its transparent click target. LEDs are drawn in drawAmpPage.
       break;
-    }
     case Kind::IrSelect:
+      // Screen-row targets (variant 1) are drawn by drawCabPage.
+      if (w.variant != 1) drawButton(cr, w, false);
+      break;
     case Kind::Mode:
-      drawButton(cr, w, w.kind == Kind::Mode
-                            ? std::fabs(shared.get(w.param) - w.value) < 0.5
-                            : false);
+      drawButton(cr, w, std::fabs(shared.get(w.param) - w.value) < 0.5);
       break;
     case Kind::Close:
       drawButton(cr, w, false);

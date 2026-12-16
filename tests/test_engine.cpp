@@ -71,7 +71,7 @@ int main(int argc, char** argv) {
   CHECK(c.cabAlign);
   CHECK(c.outputDb == 0.0f);
   CHECK(std::string(formatParamValue(s, P_CHANNEL, 2)) == "Lead");
-  CHECK(std::string(formatParamValue(s, P_DELAY_TIME, 0.5)) == "550 ms");
+  CHECK(std::string(formatParamValue(s, P_DELAY_TIME, 0.5)) == "510 ms");
 
   // Every channel processes cleanly with every effect enabled.
   for (int ch = 0; ch < 3; ++ch) {

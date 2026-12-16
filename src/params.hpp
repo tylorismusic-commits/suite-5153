@@ -71,6 +71,7 @@ enum ParamId : uint32_t {
   P_DELAY_TONE,
   P_DELAY_MOD,
   P_DELAY_MIX,
+  P_DELAY_DRY,
 
   P_REVERB_ON,
   P_REVERB_MODE,
@@ -165,20 +166,21 @@ inline constexpr ParamSpec kParamSpecs[P_COUNT] = {
     {"cab_align", "Auto-Align", "Cab", 0, 1, 1, true, false, true, nullptr, {}},
 
     {"delay_on", "Delay On", "Delay", 0, 1, 0, true, false, true, nullptr, {}},
-    {"delay_mode", "Delay Type", "Delay", 0, 2, 0, true, false, false, nullptr,
+    {"delay_mode", "Delay Type", "Delay", 0, 2, 0, true, true, false, nullptr,
      labelsOf(kDelayModeLabels)},
-    {"delay_time", "Delay Time", "Delay", 0, 1, 0.38, false, false, false, "%", {}},
-    {"delay_feedback", "Delay Feedback", "Delay", 0, 1, 0.42, false, false, false, "%", {}},
-    {"delay_tone", "Delay Tone", "Delay", 0, 1, 0.45, false, false, false, "%", {}},
-    {"delay_mod", "Delay Wow", "Delay", 0, 1, 0.20, false, false, false, "%", {}},
-    {"delay_mix", "Delay Mix", "Delay", 0, 1, 0.25, false, false, false, "%", {}},
+    {"delay_time", "Time", "Delay", 0, 1, 0.38, false, false, false, "ms", {}},
+    {"delay_feedback", "Feedback", "Delay", 0, 1, 0.42, false, false, false, "%", {}},
+    {"delay_tone", "Delay Tone", "Delay", 0, 1, 0.45, false, true, false, "%", {}},
+    {"delay_mod", "Delay Wow", "Delay", 0, 1, 0.20, false, true, false, "%", {}},
+    {"delay_mix", "Wet", "Delay", 0, 1, 0.25, false, false, false, "%", {}},
+    {"delay_dry", "Dry", "Delay", 0, 1, 1.00, false, false, false, "%", {}},
 
     {"reverb_on", "Reverb On", "Reverb", 0, 1, 0, true, false, true, nullptr, {}},
-    {"reverb_mode", "Reverb Type", "Reverb", 0, 2, 0, true, false, false, nullptr,
+    {"reverb_mode", "Reverb Type", "Reverb", 0, 2, 0, true, true, false, nullptr,
      labelsOf(kReverbModeLabels)},
-    {"reverb_decay", "Reverb Decay", "Reverb", 0, 1, 0.40, false, false, false, "%", {}},
-    {"reverb_tone", "Reverb Tone", "Reverb", 0, 1, 0.55, false, false, false, "%", {}},
-    {"reverb_mix", "Reverb Mix", "Reverb", 0, 1, 0.28, false, false, false, "%", {}},
+    {"reverb_decay", "Decay", "Reverb", 0, 1, 0.40, false, false, false, "%", {}},
+    {"reverb_tone", "Reverb Tone", "Reverb", 0, 1, 0.55, false, true, false, "%", {}},
+    {"reverb_mix", "Reverb", "Reverb", 0, 1, 0.28, false, false, false, "%", {}},
 
     {"last12", "Last 1/2 Channel", "Amp", 0, 1, 0, true, true, false, nullptr, {}},
 };
@@ -313,6 +315,7 @@ inline Controls controlsFrom(const Shared& s) noexcept {
   c.delayTone = clamp01(s.get(P_DELAY_TONE));
   c.delayMod = clamp01(s.get(P_DELAY_MOD));
   c.delayMix = clamp01(s.get(P_DELAY_MIX));
+  c.delayDry = clamp01(s.get(P_DELAY_DRY));
 
   c.reverbOn = s.get(P_REVERB_ON) > 0.5;
   c.reverbMode = std::clamp(static_cast<int>(std::lround(s.get(P_REVERB_MODE))), 0, 2);
