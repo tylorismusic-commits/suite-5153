@@ -86,6 +86,7 @@ public:
 private:
   enum class Kind {
     Knob,
+    ArtKnob,
     FaceKnob,
     FaceDual,
     Toggle,
@@ -202,6 +203,8 @@ private:
   mutable std::vector<std::pair<int, cairo_surface_t*>> silverCache_;
   cairo_surface_t* pedalButtonSurf_ = nullptr;
   cairo_surface_t* irPedalSurf_ = nullptr;
+  cairo_surface_t* ts808BodySurf_ = nullptr;
+  cairo_surface_t* ts808KnobSurf_ = nullptr;
   void* ft_ = nullptr;
   void* ftFace_ = nullptr;
   cairo_font_face_t* font_ = nullptr;

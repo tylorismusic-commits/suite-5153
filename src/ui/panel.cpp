@@ -72,6 +72,14 @@ const char* channelName(int ch) {
   return ch == 0 ? "CLEAN" : (ch == 1 ? "CRUNCH" : "LEAD");
 }
 
+// TS808 body crop and display mapping: source crop (110,250)-(720,1220),
+// displayed at (1090,220) with height 680 px.
+constexpr double kTs808X = 1090.0;
+constexpr double kTs808Y = 220.0;
+constexpr double kTs808Scale = 680.0 / 970.0;
+double ts808X(double sourceX) { return kTs808X + (sourceX - 110.0) * kTs808Scale; }
+double ts808Y(double sourceY) { return kTs808Y + (sourceY - 250.0) * kTs808Scale; }
+
 constexpr double kDivBeats[4] = {1.0, 0.5, 0.75, 0.25};
 const char* const kDivNames[4] = {"1/4", "1/8", "1/8.", "1/16"};
 
@@ -164,6 +172,10 @@ void Panel::loadFont(const std::string& resourceDir) {
       replaceSurface(pedalButtonSurf_, load("ui/controls/pedal_button.png"), 74, 74);
     }
     if (!irPedalSurf_) replaceSurface(irPedalSurf_, load("ui/cab/ir_pedal.png"), 922, 691);
+    if (!ts808BodySurf_) {
+      replaceSurface(ts808BodySurf_, load("ui/pedals/ts808_body.png"), 428, 680);
+    }
+    if (!ts808KnobSurf_) ts808KnobSurf_ = load("ui/pedals/ts808_knob.png");
   }
   Shared dummy;
   scanLibrary(dummy);
@@ -531,11 +543,32 @@ void Panel::layout(const Shared& shared, const PanelState& state) {
     addKnob(P_COMP_RELEASE, cx[1] - 50, 610, 34, "RELEASE");
     addKnob(P_COMP_OUTPUT, cx[1] + 50, 610, 34, "OUTPUT");
     addToggle(P_COMP_ON, cx[1] - 32, 750, 64, 64, "COMP", 1);
-    // 808.
-    addKnob(P_DRIVE_DRIVE, cx[2] - 92, 470, 34, "DRIVE");
-    addKnob(P_DRIVE_TONE, cx[2], 470, 34, "TONE");
-    addKnob(P_DRIVE_LEVEL, cx[2] + 92, 470, 34, "LEVEL");
-    addToggle(P_DRIVE_ON, cx[2] - 32, 746, 64, 64, "808", 1);
+    // 808: the green TS808 pedal art with live black knobs on its sockets.
+    auto tsKnob = [&](uint32_t param, double sx, double sy) {
+      Widget k;
+      k.kind = Kind::ArtKnob;
+      k.param = param;
+      k.x = ts808X(sx);
+      k.y = ts808Y(sy);
+      k.r = 47.0;
+      k.w = k.h = 94.0;
+      widgets_.push_back(k);
+    };
+    tsKnob(P_DRIVE_DRIVE, 269.0, 396.0); // OVERDRIVE socket
+    tsKnob(P_DRIVE_TONE, 417.0, 514.0);  // TONE socket
+    tsKnob(P_DRIVE_LEVEL, 563.0, 396.0); // LEVEL socket
+    // The pedal's own metal footswitch is the bypass target; no extra button
+    // art is drawn over it, only the live LED above shows the state.
+    Widget fs;
+    fs.kind = Kind::Toggle;
+    fs.param = P_DRIVE_ON;
+    fs.variant = 8;
+    fs.x = ts808X(414.0) - 75.0;
+    fs.y = ts808Y(1035.0) - 62.0;
+    fs.w = 150.0;
+    fs.h = 124.0;
+    widgets_.push_back(fs);
+    (void)cx;
   } else if (state.page == 2) {
     // IR-loader pedal. Inner screen is mapped from source (345..804, 182..246)
     // at the image placement used by drawCabPage.
@@ -613,7 +646,7 @@ void Panel::layout(const Shared& shared, const PanelState& state) {
 bool Panel::hit(const Widget& w, double x, double y, uint32_t* chosenParam) const {
   const double dx = x - w.x;
   const double dy = y - w.y;
-  if (w.kind == Kind::Knob || w.kind == Kind::FaceKnob) {
+  if (w.kind == Kind::Knob || w.kind == Kind::ArtKnob || w.kind == Kind::FaceKnob) {
     if (dx * dx + dy * dy <= (w.r * 1.28) * (w.r * 1.28)) {
       if (chosenParam) *chosenParam = w.param;
       return true;
@@ -725,8 +758,8 @@ void Panel::activate(Shared& shared, PanelState& state, const Widget& w,
     applyIrToSlot(shared, state, w.index);
     return;
   }
-  if (w.kind == Kind::Knob || w.kind == Kind::FaceKnob ||
-      w.kind == Kind::FaceDual) {
+  if (w.kind == Kind::Knob || w.kind == Kind::ArtKnob ||
+      w.kind == Kind::FaceKnob || w.kind == Kind::FaceDual) {
     uint32_t param = w.param;
     if (w.kind == Kind::FaceDual) {
       const double dx = x - w.x;
@@ -841,8 +874,8 @@ bool Panel::wheel(Shared& shared, PanelState& state, double x, double y,
     const Widget& w = widgets_[i];
     uint32_t chosen = 0;
     if (hit(w, x, y, &chosen)) {
-      if (w.kind == Kind::Knob || w.kind == Kind::FaceKnob ||
-          w.kind == Kind::FaceDual) {
+      if (w.kind == Kind::Knob || w.kind == Kind::ArtKnob ||
+          w.kind == Kind::FaceKnob || w.kind == Kind::FaceDual) {
         const ParamSpec& s = kParamSpecs[chosen];
         const double step = (s.max - s.min) * 0.025;
         shared.set(chosen, shared.get(chosen) + (dy > 0.0 ? step : -step));
@@ -922,17 +955,15 @@ std::vector<Panel::WidgetRect> Panel::widgetRects() const {
   for (const auto& w : widgets_) {
     WidgetRect r;
     r.param = w.param;
-    r.x = w.kind == Kind::Knob || w.kind == Kind::FaceKnob || w.kind == Kind::FaceDual
-              ? w.x - w.r : w.x;
-    r.y = w.kind == Kind::Knob || w.kind == Kind::FaceKnob || w.kind == Kind::FaceDual
-              ? w.y - w.r : w.y;
-    r.w = w.kind == Kind::Knob || w.kind == Kind::FaceKnob || w.kind == Kind::FaceDual
-              ? w.w : w.w;
-    r.h = w.kind == Kind::Knob || w.kind == Kind::FaceKnob || w.kind == Kind::FaceDual
-              ? w.h : w.h;
+    const bool isKnob = w.kind == Kind::Knob || w.kind == Kind::ArtKnob ||
+                        w.kind == Kind::FaceKnob || w.kind == Kind::FaceDual;
+    r.x = isKnob ? w.x - w.r : w.x;
+    r.y = isKnob ? w.y - w.r : w.y;
+    r.w = w.w;
+    r.h = w.h;
     r.r = w.r;
     r.label = w.label;
-    r.knob = w.kind == Kind::Knob || w.kind == Kind::FaceKnob || w.kind == Kind::FaceDual;
+    r.knob = isKnob;
     r.toggle = w.kind == Kind::Toggle || w.kind == Kind::Power;
     out.push_back(r);
   }
@@ -1130,17 +1161,15 @@ void Panel::drawAmpPage(cairo_t* cr, const Shared& shared, const PanelState& sta
 }
 
 void Panel::drawPedalPage(cairo_t* cr, const Shared& shared, const PanelState& state) const {
-  (void)shared;
   (void)state;
   text(cr, "PEDALS", 40, 172, 27, 0, kText.r, kText.g, kText.b, true);
   text(cr, "GATE  →  COMP  →  808  →  AMP", 42, 194, 10, 0,
        kDim.r, kDim.g, kDim.b, false, true);
 
   struct Card { double x; const char* title; const char* sub; Col accent; };
-  const Card cards[3] = {
+  const Card cards[2] = {
       {130, "GATE", "TIGHT GATE", kMint},
       {630, "COMP", "FET COMPRESSOR", kAmber},
-      {1130, "808", "TUBE SCREAMER", Col{0.45, 0.78, 0.52}},
   };
   for (const auto& card : cards) {
     cairo_pattern_t* g = cairo_pattern_create_linear(0, 220, 0, 900);
@@ -1152,12 +1181,10 @@ void Panel::drawPedalPage(cairo_t* cr, const Shared& shared, const PanelState& s
     cairo_pattern_destroy(g);
     strokeRound(cr, card.x, 220, 340, 680, 16, card.accent.r, card.accent.g,
                 card.accent.b, 0.38, 1.2);
-    // Top accent bar.
     fillRound(cr, card.x + 34, 238, 120, 4, 2, card.accent.r, card.accent.g,
               card.accent.b, 0.85);
     text(cr, card.title, card.x + 34, 288, 25, 0, kText.r, kText.g, kText.b, true);
     text(cr, card.sub, card.x + 34, 307, 9.5, 0, kDim.r, kDim.g, kDim.b, false, true);
-    // Screws.
     cairo_set_source_rgba(cr, 0.75, 0.79, 0.83, 0.5);
     for (int i = 0; i < 4; ++i) {
       const double sx = card.x + (i < 2 ? 18 : 322);
@@ -1165,13 +1192,71 @@ void Panel::drawPedalPage(cairo_t* cr, const Shared& shared, const PanelState& s
       cairo_arc(cr, sx, sy, 3.2, 0, 2 * kPi);
       cairo_fill(cr);
     }
-    // A thin centre seam makes the three pedals read as one chain.
     cairo_set_source_rgba(cr, 0.40, 0.44, 0.49, 0.25);
     cairo_set_line_width(cr, 1.0);
     cairo_move_to(cr, card.x + 34, 690);
     cairo_line_to(cr, card.x + 306, 690);
     cairo_stroke(cr);
   }
+
+  // 808: the supplied green pedal art, top knobs cropped off; live black
+  // knobs are drawn on the three sockets and the baked metal footswitch is
+  // the bypass target.
+  if (ts808BodySurf_) {
+    cairo_save(cr);
+    cairo_translate(cr, kTs808X + 214.0, kTs808Y + 692.0);
+    cairo_scale(cr, 1.0, 0.06);
+    cairo_new_path(cr);
+    cairo_set_source_rgba(cr, 0, 0, 0, 0.50);
+    cairo_arc(cr, 0, 0, 205, 0, 2 * kPi);
+    cairo_fill(cr);
+    cairo_restore(cr);
+    drawImage(cr, ts808BodySurf_, kTs808X, kTs808Y, 428.0, 680.0);
+  } else {
+    fillRound(cr, kTs808X, kTs808Y, 428.0, 680.0, 16, 0.08, 0.09, 0.11, 1.0);
+    strokeRound(cr, kTs808X, kTs808Y, 428.0, 680.0, 16,
+                kLine2.r, kLine2.g, kLine2.b, 0.8, 1.2);
+    text(cr, "808", kTs808X + 24, kTs808Y + 62, 25, 0,
+         kText.r, kText.g, kText.b, true);
+  }
+
+  // Live red status LED from the baked jewel position on the 808 art.
+  {
+    const bool on = shared.get(P_DRIVE_ON) > 0.5;
+    const double lx = ts808X(416.0), ly = ts808Y(317.5);
+    cairo_new_path(cr);
+    cairo_set_source_rgb(cr, 0.035, 0.040, 0.040);
+    cairo_arc(cr, lx, ly, 16.8, 0, 2 * kPi);
+    cairo_fill(cr);
+    if (on) {
+      cairo_set_source_rgba(cr, kRed.r, kRed.g, kRed.b, 0.20);
+      cairo_arc(cr, lx, ly, 37.0, 0, 2 * kPi);
+      cairo_fill(cr);
+      cairo_pattern_t* g = cairo_pattern_create_radial(lx - 4.0, ly - 5.0, 0.8,
+                                                       lx, ly, 15.0);
+      cairo_pattern_add_color_stop_rgb(g, 0.0, 1.0, 0.78, 0.72);
+      cairo_pattern_add_color_stop_rgb(g, 0.30, 0.98, 0.25, 0.23);
+      cairo_pattern_add_color_stop_rgb(g, 0.75, 0.62, 0.05, 0.06);
+      cairo_pattern_add_color_stop_rgb(g, 1.0, 0.21, 0.015, 0.02);
+      cairo_arc(cr, lx, ly, 15.0, 0, 2 * kPi);
+      cairo_set_source(cr, g);
+      cairo_fill(cr);
+      cairo_pattern_destroy(g);
+      cairo_set_source_rgba(cr, 1.0, 0.88, 0.84, 0.84);
+      cairo_arc(cr, lx - 4.5, ly - 5.2, 2.8, 0, 2 * kPi);
+      cairo_fill(cr);
+    } else {
+      cairo_set_source_rgb(cr, 0.12, 0.030, 0.035);
+      cairo_arc(cr, lx, ly, 15.0, 0, 2 * kPi);
+      cairo_fill(cr);
+    }
+    cairo_new_path(cr);
+    cairo_set_source_rgba(cr, 0.72, 0.75, 0.78, 0.55);
+    cairo_set_line_width(cr, 1.2);
+    cairo_arc(cr, lx, ly, 15.3, 0, 2 * kPi);
+    cairo_stroke(cr);
+  }
+
   text(cr, "Each pedal is true-bypass when its footswitch is off. Drag up/down to change a knob; double-click resets it.",
        40, 934, 11, 0, kDim2.r, kDim2.g, kDim2.b);
 }
@@ -1412,6 +1497,13 @@ void Panel::drawFaceDual(cairo_t* cr, const Widget& w, const Shared& shared) con
 }
 
 void Panel::drawToggle(cairo_t* cr, const Widget& w, bool on) const {
+  if (w.variant == 8) {
+    // The TS808's baked metal footswitch is the control; the live red LED in
+    // drawPedalPage shows on/bypass state.
+    (void)cr;
+    (void)on;
+    return;
+  }
   if (w.variant == 1) {
     const double cx = w.x + w.w * 0.5;
     const double cy = w.y + w.h * 0.5;
@@ -1590,6 +1682,25 @@ void Panel::drawWidget(cairo_t* cr, const Widget& w, const Shared& shared,
     case Kind::Toggle:
       drawToggle(cr, w, shared.get(w.param) > 0.5);
       break;
+    case Kind::ArtKnob: {
+      const double norm = normValue(shared, w.param);
+      const double angle = (-135.0 + 270.0 * norm) * kPi / 180.0;
+      if (ts808KnobSurf_) {
+        drawRotatedSprite(cr, ts808KnobSurf_, w.x, w.y, 1.0, 47.0, 47.0, angle);
+      } else {
+        cairo_new_path(cr);
+        cairo_set_source_rgb(cr, 0.055, 0.06, 0.065);
+        cairo_arc(cr, w.x, w.y, w.r * 0.86, 0, 2 * kPi);
+        cairo_fill(cr);
+        cairo_set_source_rgb(cr, 0.96, 0.95, 0.92);
+        cairo_set_line_width(cr, 3.0);
+        cairo_move_to(cr, w.x, w.y);
+        cairo_line_to(cr, w.x + std::cos(angle) * w.r * 0.65,
+                      w.y + std::sin(angle) * w.r * 0.65);
+        cairo_stroke(cr);
+      }
+      break;
+    }
     case Kind::FaceKnob:
       drawFaceKnob(cr, w, shared);
       break;

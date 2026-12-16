@@ -112,6 +112,16 @@ int main(int argc, char** argv) {
   // Page tabs.
   click(panel, s, st, 220, 95);
   CHECK(st.page == 1);
+  // TS808 art: live black TONE knob on its socket and baked footswitch target.
+  {
+    const double oldTone = s.get(P_DRIVE_TONE);
+    drag(1305, 405, 60);
+    CHECK(s.get(P_DRIVE_TONE) > oldTone + 0.2);
+    click(panel, s, st, 1304, 770);
+    CHECK(std::lround(s.get(P_DRIVE_ON)) == 1);
+    click(panel, s, st, 1304, 770);
+    CHECK(std::lround(s.get(P_DRIVE_ON)) == 0);
+  }
   click(panel, s, st, 360, 95);
   CHECK(st.page == 2);
 

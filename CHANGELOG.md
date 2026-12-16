@@ -25,6 +25,9 @@ Initial working alpha.
   host parameters, available for automation and MIDI mapping.
 - Cab page has independent CAB A and CAB B bypass footswitches (no Slot B On
   pill), with the switches placed higher on the pedal body.
+- TS808 overdrive card now uses the supplied green pedal art with the floating
+  top knobs cropped away, live black knobs on the three sockets, a live red
+  status LED and the baked metal footswitch as the bypass target.
 - Realistic raster controls: chicken-head amp knobs, brushed-silver knobs,
   silver pedal-button switches, and a fictional IR-loader pedal whose screen
   shows the two loaded IR names and opens the browser when clicked.

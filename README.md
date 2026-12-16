@@ -29,7 +29,10 @@ use the supplied brushed-silver knob art with Tre Suite's flat-knob track/value
 arc and label placement.
 
 The **Pedals** page has a Tight Gate, an 1176-style FET compressor and a TS9/808
-overdrive, each bypassed with the supplied silver pedal-button art. The **Cab**
+overdrive. Gate and Comp are bypassed with the supplied silver pedal-button
+art; the 808 uses the supplied green TS808 pedal art (floating top knobs
+cropped off) with live black knobs on its three sockets, a live red status LED
+and its baked metal footswitch as the bypass target. The **Cab**
 page is a fictional IR-loader pedal: the screen shows the loaded Slot A and
 Slot B IR names, and clicking either name opens the IR browser. Its body holds
 Level A/Pan A/Level B/Pan B, the Phase A/Phase B/Auto-align pills and one
@@ -167,6 +170,7 @@ Current raster assets are documented in [assets/ui/README.md](assets/ui/README.m
 - Brushed-silver knobs from `Less shiny knob.webp` for every non-amp control.
 - Silver pedal buttons from `Pedal Button.WEBP`.
 - Fictional IR-loader pedal from `IMG_1056.WEBP`.
+- TS808 overdrive pedal body and matching live black knobs from `IMG_1058.WEBP`.
 
 The Aleviate reference photo is a layout guide only; the pedal face on the
 Delay + Reverb page is still a placeholder drawn in code. Clean layered amp
