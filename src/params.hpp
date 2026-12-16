@@ -83,6 +83,11 @@ enum ParamId : uint32_t {
   // parameter so it survives host state save/restore while Ch 3 is active.
   P_LAST12,
 
+  P_DELAY_SYNC,
+  P_DELAY_DIV,
+  P_BPM,
+  P_REVERB_TRAIL,
+
   P_COUNT
 };
 
@@ -114,6 +119,7 @@ struct ParamSpec {
 inline constexpr const char* kChannelLabels[] = {"Clean", "Crunch", "Lead"};
 inline constexpr const char* kDelayModeLabels[] = {"Tape", "Analog", "Digital"};
 inline constexpr const char* kReverbModeLabels[] = {"Plate", "Room", "Spring"};
+inline constexpr const char* kDivLabels[] = {"1/4", "1/8", "1/8.", "1/16"};
 
 inline constexpr ParamSpec kParamSpecs[P_COUNT] = {
     {"power", "Power", "Global", 0, 1, 1, true, false, true, nullptr, {}},
@@ -153,12 +159,12 @@ inline constexpr ParamSpec kParamSpecs[P_COUNT] = {
     {"drive_tone", "808 Tone", "Pedals", 0, 1, 0.50, false, false, false, "%", {}},
     {"drive_level", "808 Level", "Pedals", 0, 1, 0.55, false, false, false, "%", {}},
 
-    {"cab_on", "Cab On", "Cab", 0, 1, 1, true, false, true, nullptr, {}},
+    {"cab_a_on", "Cab A On", "Cab", 0, 1, 1, true, false, true, nullptr, {}},
     {"cab_a_ir", "IR A", "Cab", 0, 127, 0, true, false, false, nullptr, {}},
     {"cab_a_level", "IR A Level", "Cab", -24, 6, 0, false, false, false, "dB", {}},
     {"cab_a_pan", "IR A Pan", "Cab", -100, 100, 0, false, false, false, "%", {}},
     {"cab_a_phase", "IR A Phase", "Cab", 0, 1, 0, true, false, true, nullptr, {}},
-    {"cab_b_on", "IR B On", "Cab", 0, 1, 0, true, false, true, nullptr, {}},
+    {"cab_b_on", "Cab B On", "Cab", 0, 1, 0, true, false, true, nullptr, {}},
     {"cab_b_ir", "IR B", "Cab", 0, 127, 1, true, false, false, nullptr, {}},
     {"cab_b_level", "IR B Level", "Cab", -24, 6, 0, false, false, false, "dB", {}},
     {"cab_b_pan", "IR B Pan", "Cab", -100, 100, 0, false, false, false, "%", {}},
@@ -183,6 +189,12 @@ inline constexpr ParamSpec kParamSpecs[P_COUNT] = {
     {"reverb_mix", "Reverb", "Reverb", 0, 1, 0.28, false, false, false, "%", {}},
 
     {"last12", "Last 1/2 Channel", "Amp", 0, 1, 0, true, true, false, nullptr, {}},
+
+    {"delay_sync", "Delay Sync", "Delay", 0, 1, 0, true, false, true, nullptr, {}},
+    {"delay_div", "Delay Division", "Delay", 0, 3, 1, true, false, false, nullptr,
+     labelsOf(kDivLabels)},
+    {"bpm", "BPM", "Delay", 40, 240, 120, false, false, false, "BPM", {}},
+    {"reverb_trail", "Reverb Trail", "Reverb", 0, 1, 0, true, false, true, nullptr, {}},
 };
 
 static_assert(sizeof(kParamSpecs) / sizeof(kParamSpecs[0]) == P_COUNT,
@@ -208,6 +220,8 @@ public:
     inPeakRDb.store(-120.0f, std::memory_order_relaxed);
     outPeakLDb.store(-120.0f, std::memory_order_relaxed);
     outPeakRDb.store(-120.0f, std::memory_order_relaxed);
+    hostBpm.store(120.0f, std::memory_order_relaxed);
+    hostTempo.store(false, std::memory_order_relaxed);
   }
 
   double get(uint32_t p) const noexcept {
@@ -245,6 +259,8 @@ public:
   std::atomic<float> inPeakRDb;
   std::atomic<float> outPeakLDb;
   std::atomic<float> outPeakRDb;
+  std::atomic<float> hostBpm;
+  std::atomic<bool> hostTempo;
   std::atomic<uint32_t> irRevision{0};
 
 private:
@@ -296,7 +312,7 @@ inline Controls controlsFrom(const Shared& s) noexcept {
   c.driveTone = clamp01(s.get(P_DRIVE_TONE));
   c.driveLevel = clamp01(s.get(P_DRIVE_LEVEL));
 
-  c.cabOn = s.get(P_CAB_ON) > 0.5;
+  c.cabAOn = s.get(P_CAB_ON) > 0.5;
   c.cabIr[0] = std::clamp(static_cast<int>(std::lround(s.get(P_CAB_A_IR))), 0, 127);
   c.cabIr[1] = std::clamp(static_cast<int>(std::lround(s.get(P_CAB_B_IR))), 0, 127);
   c.cabLevel[0] = static_cast<float>(s.get(P_CAB_A_LEVEL));
@@ -316,8 +332,20 @@ inline Controls controlsFrom(const Shared& s) noexcept {
   c.delayMod = clamp01(s.get(P_DELAY_MOD));
   c.delayMix = clamp01(s.get(P_DELAY_MIX));
   c.delayDry = clamp01(s.get(P_DELAY_DRY));
+  c.delaySync = s.get(P_DELAY_SYNC) > 0.5;
+  c.delayDiv = std::clamp(static_cast<int>(std::lround(s.get(P_DELAY_DIV))), 0, 3);
+  {
+    float bpm = s.get(P_BPM);
+    if (s.hostTempo.load(std::memory_order_relaxed)) {
+      const float hb = s.hostBpm.load(std::memory_order_relaxed);
+      if (std::isfinite(hb) && hb > 20.0f && hb < 400.0f) bpm = hb;
+    }
+    if (!std::isfinite(bpm) || bpm < 20.0f) bpm = 120.0f;
+    c.bpm = std::clamp(bpm, 20.0f, 400.0f);
+  }
 
   c.reverbOn = s.get(P_REVERB_ON) > 0.5;
+  c.reverbTrail = s.get(P_REVERB_TRAIL) > 0.5;
   c.reverbMode = std::clamp(static_cast<int>(std::lround(s.get(P_REVERB_MODE))), 0, 2);
   c.reverbDecay = clamp01(s.get(P_REVERB_DECAY));
   c.reverbTone = clamp01(s.get(P_REVERB_TONE));

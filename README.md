@@ -32,25 +32,37 @@ The **Pedals** page has a Tight Gate, an 1176-style FET compressor and a TS9/808
 overdrive, each bypassed with the supplied silver pedal-button art. The **Cab**
 page is a fictional IR-loader pedal: the screen shows the loaded Slot A and
 Slot B IR names, and clicking either name opens the IR browser. Its body holds
-Level A/Pan A/Level B/Pan B, the Phase A/Phase B/Slot B On/Auto-align controls
-and a Cab bypass footswitch. The load still supports two real WAV IRs, Level
-blend, Pan, Phase and Tre Suite's peak-based Auto-align, with no simulated
-mics, generated IRs or room section.
+Level A/Pan A/Level B/Pan B, the Phase A/Phase B/Auto-align pills and one
+bypass footswitch for each cab: **CAB A** and **CAB B**. The load still supports
+two real WAV IRs, Level blend, Pan, Phase and Tre Suite's peak-based Auto-align,
+with no simulated mics, generated IRs or room section.
 
-**Delay + Reverb** is laid out after a Sonicake Levitate pedal: Reverb and
-Decay on the left, Feedback and Time in the middle, Wet and Dry on the right,
-and Reverb/Delay footswitches below. The underlying `pedal-dsp` delay and
-reverb engines currently run fixed Tape/Plate voicings through those six
-controls. Hold-for-tap and hold-for-trail are labelled on the page but are not
-wired yet, and the Levitate face is placeholder art until clean assets arrive.
+**Delay + Reverb** is the **Aleviate** pedal: Reverb and Decay on the left,
+Feedback and Time in the middle, Wet and Dry on the right, and Reverb/Delay
+footswitches below. The underlying `pedal-dsp` delay and reverb engines run
+fixed Tape/Plate voicings through those six controls. Above the pedal is a
+host-parameter utility strip:
+
+- **DELAY SYNC** locks the delay to the musical division shown on the adjacent
+  buttons (1/4, 1/8, 1/8., 1/16).
+- **BPM** follows host transport tempo when the host supplies it (CLAP, VST3,
+  LV2), otherwise it is a manual-tempo knob; a small HOST/MANUAL tag shows
+  which is in use.
+- **REVERB TRAIL** is a separate toggle. With it enabled, switching Reverb off
+  lets the reverb tail decay through the wet tank instead of hard-cutting.
+
+All three controls and the BPM knob are ordinary parameters, so they can be
+automated and MIDI-mapped in the host. The Aleviate face is still placeholder
+art until clean assets arrive.
 
 ## Defaults
 
 - Channel 3 Lead.
-- Cab on: Slot A **Metal Rhythm 1**, Slot B **I Am Ready** preloaded but off.
+- Cab A on with **Metal Rhythm 1**; Cab B off but preloaded with **I Am Ready**.
+  The CAB A and CAB B footswitches are independent cab bypasses.
 - Auto-align on.
-- Gate, Comp, 808, Delay and Reverb off. Delay defaults to Wet 25% / Dry 100%;
-  Reverb defaults to 28%; Time defaults to 392 ms.
+- Gate, Comp, 808, Delay and Reverb off. Delay defaults to Wet 25% / Dry 100%,
+  free time 392 ms, Sync off; Reverb defaults to 28%, Decay 40%, Trail off.
 - HQ 4× power-amp oversampling off (2× is the default).
 - Plugin latency is a fixed 128 samples so the cab and dry paths stay aligned.
 
@@ -71,6 +83,15 @@ Jester 48/96 kHz files are resampled to the host rate, folded to mono, trimmed
 to a 140 ms tail and normalised at 1 kHz.
 
 See [assets/irs/README.md](assets/irs/README.md).
+
+## Knob interaction
+
+Knobs use a vertical click-drag: drag up to increase, down to decrease. A 2 px
+dead-zone absorbs click jitter, Shift slows tracking for fine moves, and a
+double-click resets only after two clean clicks (dragging never arms a reset).
+The editor redraws at display rate during drags and caches its ambient
+background, pre-scaled art and per-radius silver knob sprites, so the pointer
+tracks the mouse without the old frame-time stutter.
 
 ## Build
 
@@ -147,9 +168,9 @@ Current raster assets are documented in [assets/ui/README.md](assets/ui/README.m
 - Silver pedal buttons from `Pedal Button.WEBP`.
 - Fictional IR-loader pedal from `IMG_1056.WEBP`.
 
-The Sonicake Levitate photo is a layout reference only; the pedal face on the
+The Aleviate reference photo is a layout guide only; the pedal face on the
 Delay + Reverb page is still a placeholder drawn in code. Clean layered amp
-art, dedicated Gate/Comp/808 pedal bodies, and the final Levitate art can
+art, dedicated Gate/Comp/808 pedal bodies, and the final Aleviate art can
 replace `assets/ui/` files and placeholder drawing without changing the DSP or
 host contract.
 

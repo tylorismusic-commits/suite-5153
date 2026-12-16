@@ -251,7 +251,12 @@ private:
       if (requestFlush && shared_.anyDirty()) {
         requestFlush();
       }
-      std::this_thread::sleep_for(std::chrono::milliseconds(33));
+      // Track the pointer at the display refresh rate while a knob is being
+      // dragged; idle at a calmer cadence to keep CPU use low. Drawing is
+      // double-buffered, so the extra frames never tear.
+      std::this_thread::sleep_for(panel_.dragging()
+                                      ? std::chrono::milliseconds(1)
+                                      : std::chrono::milliseconds(33));
     }
 
     if (cr) {
@@ -466,6 +471,16 @@ void applyEvents(Plugin* s, const clap_input_events_t* in) {
       // preset (or a knob move) before we could send it back.
       if (pv->param_id < P_COUNT && !s->shared.isDirty(pv->param_id)) {
         s->shared.setFromHost(pv->param_id, pv->value);
+      }
+    } else if (hdr->type == CLAP_EVENT_TRANSPORT) {
+      const auto* t = reinterpret_cast<const clap_event_transport_t*>(hdr);
+      if ((t->flags & CLAP_TRANSPORT_HAS_TEMPO) && std::isfinite(t->tempo) &&
+          t->tempo > 20.0 && t->tempo < 400.0) {
+        s->shared.hostBpm.store(static_cast<float>(t->tempo),
+                                std::memory_order_relaxed);
+        s->shared.hostTempo.store(true, std::memory_order_relaxed);
+      } else {
+        s->shared.hostTempo.store(false, std::memory_order_relaxed);
       }
     }
   }

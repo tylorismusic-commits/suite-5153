@@ -60,6 +60,19 @@ int main(int argc, char** argv) {
   CHECK(s.get(P_CH3_GAIN) > oldGain3 + 1.5);
   CHECK(st.activeParam == P_CH3_GAIN);
 
+  // Sub-deadzone jitter never nudges a knob; two clean clicks reset it.
+  {
+    const double before = s.get(P_CH3_MID);
+    panel.pointerDown(s, st, 990, 717, false);
+    panel.pointerMove(s, st, 990, 715.5, false);
+    panel.pointerUp();
+    CHECK(std::fabs(s.get(P_CH3_MID) - before) < 1e-9);
+    s.set(P_CH3_MID, 9.0);
+    click(panel, s, st, 990, 717);
+    click(panel, s, st, 990, 717);
+    CHECK(std::fabs(s.get(P_CH3_MID) - 4.2) < 1e-6);
+  }
+
   // Shared Gain/Volume shafts: wired to Ch 1 while Ch 1 is active...
   const double c1 = s.get(P_CH1_GAIN), c2 = s.get(P_CH2_GAIN);
   drag(278, 717, 60);
@@ -118,7 +131,7 @@ int main(int argc, char** argv) {
   CHECK(std::lround(s.get(P_CAB_B_ON)) == 1);
   CHECK(!st.irOpen);
 
-  // Time page: two Levitate footswitches and six knobs.
+  // Time page: two Aleviate footswitches, six knobs and the utility strip.
   click(panel, s, st, 520, 95);
   CHECK(st.page == 3);
   click(panel, s, st, 1130, 825); // Delay footswitch
@@ -131,6 +144,12 @@ int main(int argc, char** argv) {
   const double oldWet = s.get(P_DELAY_MIX);
   drag(1010, 370, 60); // Wet knob
   CHECK(s.get(P_DELAY_MIX) > oldWet + 0.2);
+  click(panel, s, st, 780, 161);   // DELAY SYNC pill
+  CHECK(std::lround(s.get(P_DELAY_SYNC)) == 1);
+  click(panel, s, st, 1010, 161);  // 1/8. division (index 2)
+  CHECK(std::lround(s.get(P_DELAY_DIV)) == 2);
+  click(panel, s, st, 1395, 161);  // REVERB TRAIL
+  CHECK(std::lround(s.get(P_REVERB_TRAIL)) == 1);
 
   // Drop import: copies into the per-user folder, bumps the revision and
   // selects the new user IR.

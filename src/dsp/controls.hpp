@@ -41,7 +41,7 @@ struct Controls {
   float driveTone = 0.50f;
   float driveLevel = 0.55f;
 
-  bool cabOn = true;
+  bool cabAOn = true;
   int cabIr[2] = {0, 1};
   float cabLevel[2] = {0.0f, 0.0f};
   float cabPan[2] = {0.0f, 0.0f};
@@ -55,10 +55,14 @@ struct Controls {
   float delayFeedback = 0.42f;
   float delayTone = 0.45f;
   float delayMod = 0.20f;
-  float delayMix = 0.25f; // Wet level (Levitate "WET")
-  float delayDry = 1.0f;  // Dry level (Levitate "DRY")
+  float delayMix = 0.25f; // Wet level (Aleviate "WET")
+  float delayDry = 1.0f;  // Dry level (Aleviate "DRY")
+  bool delaySync = false;
+  int delayDiv = 1;       // 0 1/4, 1 1/8, 2 1/8., 3 1/16
+  float bpm = 120.0f;
 
   bool reverbOn = false;
+  bool reverbTrail = false;
   int reverbMode = 0; // 0 Plate, 1 Room, 2 Spring
   float reverbDecay = 0.40f;
   float reverbTone = 0.55f;

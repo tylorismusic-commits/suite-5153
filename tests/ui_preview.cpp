@@ -72,5 +72,23 @@ int main(int argc, char** argv) {
     cairo_surface_write_to_png(surface, (outDir + "/suite-5153-ir-picker.png").c_str());
     cairo_surface_destroy(surface);
   }
+  {
+    // BPM-synced delay + Reverb Trail enabled, with a host tempo present.
+    shared.set(s5153::P_DELAY_SYNC, 1);
+    shared.set(s5153::P_DELAY_DIV, 2);
+    shared.set(s5153::P_REVERB_TRAIL, 1);
+    shared.hostBpm.store(120.0f, std::memory_order_relaxed);
+    shared.hostTempo.store(true, std::memory_order_relaxed);
+    s5153::PanelState state;
+    state.page = 3;
+    panel.tick(shared, state);
+    cairo_surface_t* surface =
+        cairo_image_surface_create(CAIRO_FORMAT_ARGB32, s5153::kPanelWidth, s5153::kPanelHeight);
+    cairo_t* cr = cairo_create(surface);
+    panel.draw(cr, shared, state);
+    cairo_destroy(cr);
+    cairo_surface_write_to_png(surface, (outDir + "/suite-5153-time-sync.png").c_str());
+    cairo_surface_destroy(surface);
+  }
   return 0;
 }

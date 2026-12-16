@@ -39,6 +39,24 @@ constexpr Col kGold{0.800, 0.690, 0.440};
 
 double clamp01d(double v) { return std::min(1.0, std::max(0.0, v)); }
 
+cairo_surface_t* resizeSurface(cairo_surface_t* src, int w, int h) {
+  if (!src || w <= 0 || h <= 0) return nullptr;
+  cairo_surface_t* dst = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+  if (cairo_surface_status(dst) != CAIRO_STATUS_SUCCESS) {
+    cairo_surface_destroy(dst);
+    return nullptr;
+  }
+  cairo_t* cr = cairo_create(dst);
+  const int sw = cairo_image_surface_get_width(src);
+  const int sh = cairo_image_surface_get_height(src);
+  cairo_scale(cr, static_cast<double>(w) / sw, static_cast<double>(h) / sh);
+  cairo_set_source_surface(cr, src, 0, 0);
+  cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST);
+  cairo_paint(cr);
+  cairo_destroy(cr);
+  return dst;
+}
+
 double normValue(const Shared& s, uint32_t p) {
   const ParamSpec& spec = kParamSpecs[p];
   const double span = spec.max - spec.min;
@@ -52,6 +70,17 @@ Col channelColor(int ch) {
 
 const char* channelName(int ch) {
   return ch == 0 ? "CLEAN" : (ch == 1 ? "CRUNCH" : "LEAD");
+}
+
+constexpr double kDivBeats[4] = {1.0, 0.5, 0.75, 0.25};
+const char* const kDivNames[4] = {"1/4", "1/8", "1/8.", "1/16"};
+
+double currentBpm(const Shared& s) {
+  double bpm = s.hostTempo.load(std::memory_order_relaxed)
+                   ? static_cast<double>(s.hostBpm.load(std::memory_order_relaxed))
+                   : s.get(P_BPM);
+  if (!std::isfinite(bpm) || bpm < 20.0) bpm = 120.0;
+  return std::clamp(bpm, 20.0, 400.0);
 }
 
 std::string ellipsize(const std::string& s, size_t maxLen) {
@@ -74,8 +103,10 @@ Panel::Panel() {
 
 Panel::~Panel() {
   if (grain_) cairo_surface_destroy(grain_);
+  if (bgSurf_) cairo_surface_destroy(bgSurf_);
   if (headSurf_) cairo_surface_destroy(headSurf_);
   if (knobSurf_) cairo_surface_destroy(knobSurf_);
+  for (auto& kv : silverCache_) cairo_surface_destroy(kv.second);
   if (silverKnobSurf_) cairo_surface_destroy(silverKnobSurf_);
   if (pedalButtonSurf_) cairo_surface_destroy(pedalButtonSurf_);
   if (irPedalSurf_) cairo_surface_destroy(irPedalSurf_);
@@ -118,11 +149,21 @@ void Panel::loadFont(const std::string& resourceDir) {
       }
       return s;
     };
-    if (!headSurf_) headSurf_ = load("ui/amp/head.png");
-    if (!knobSurf_) knobSurf_ = load("ui/amp/knob.png");
+    auto replaceSurface = [&](cairo_surface_t*& slot, cairo_surface_t* raw,
+                              int w, int h) {
+      if (!raw) return;
+      if (slot) cairo_surface_destroy(slot);
+      slot = resizeSurface(raw, w, h);
+      if (!slot) slot = raw;
+      else cairo_surface_destroy(raw);
+    };
+    if (!headSurf_) replaceSurface(headSurf_, load("ui/amp/head.png"), 1400, 515);
+    if (!knobSurf_) replaceSurface(knobSurf_, load("ui/amp/knob.png"), 87, 87);
     if (!silverKnobSurf_) silverKnobSurf_ = load("ui/controls/knob_silver.png");
-    if (!pedalButtonSurf_) pedalButtonSurf_ = load("ui/controls/pedal_button.png");
-    if (!irPedalSurf_) irPedalSurf_ = load("ui/cab/ir_pedal.png");
+    if (!pedalButtonSurf_) {
+      replaceSurface(pedalButtonSurf_, load("ui/controls/pedal_button.png"), 74, 74);
+    }
+    if (!irPedalSurf_) replaceSurface(irPedalSurf_, load("ui/cab/ir_pedal.png"), 922, 691);
   }
   Shared dummy;
   scanLibrary(dummy);
@@ -138,6 +179,45 @@ void Panel::scanLibrary(const Shared& shared) {
 double Panel::nowSeconds() const {
   using namespace std::chrono;
   return duration<double>(steady_clock::now().time_since_epoch()).count();
+}
+
+// Cache the brushed-silver sprite at each display radius so drag frames only
+// rotate a small bitmap instead of resampling the 256px source every time.
+cairo_surface_t* Panel::scaledSilver(double r) const {
+  if (!silverKnobSurf_) return nullptr;
+  const int size = std::max(12, static_cast<int>(std::lround(2.0 * r * 1.035)));
+  for (const auto& kv : silverCache_) {
+    if (kv.first == size) return kv.second;
+  }
+  cairo_surface_t* scaled = resizeSurface(silverKnobSurf_, size, size);
+  if (scaled) silverCache_.emplace_back(size, scaled);
+  return scaled;
+}
+
+// The full-window radial ambient gradient is the most expensive single draw
+// operation in the editor (~30 ms/frame on a software rasterizer). Bake it
+// once and blit the cached surface each frame.
+void Panel::ensureBackground() {
+  if (bgSurf_) return;
+  cairo_surface_t* s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, kPanelWidth,
+                                                  kPanelHeight);
+  if (cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) {
+    cairo_surface_destroy(s);
+    return;
+  }
+  cairo_t* cr = cairo_create(s);
+  cairo_set_source_rgb(cr, kBg.r, kBg.g, kBg.b);
+  cairo_rectangle(cr, 0, 0, kPanelWidth, kPanelHeight);
+  cairo_fill(cr);
+  cairo_pattern_t* vg = cairo_pattern_create_radial(800, 430, 80, 800, 430, 980);
+  cairo_pattern_add_color_stop_rgba(vg, 0.0, 0.12, 0.14, 0.17, 0.42);
+  cairo_pattern_add_color_stop_rgba(vg, 1.0, 0.0, 0.0, 0.0, 0.0);
+  cairo_set_source(cr, vg);
+  cairo_rectangle(cr, 0, 72, kPanelWidth, kPanelHeight - 72);
+  cairo_fill(cr);
+  cairo_pattern_destroy(vg);
+  cairo_destroy(cr);
+  bgSurf_ = s;
 }
 
 // ---------------------------------------------------------------------------
@@ -228,6 +308,11 @@ void Panel::drawImage(cairo_t* cr, cairo_surface_t* surface, double x, double y,
   const int iw = cairo_image_surface_get_width(surface);
   const int ih = cairo_image_surface_get_height(surface);
   if (iw <= 0 || ih <= 0) return;
+  if (std::fabs(w - iw) < 0.01 && std::fabs(h - ih) < 0.01) {
+    cairo_set_source_surface(cr, surface, x, y);
+    cairo_paint(cr);
+    return;
+  }
   cairo_save(cr);
   cairo_translate(cr, x, y);
   cairo_scale(cr, w / iw, h / ih);
@@ -473,15 +558,15 @@ void Panel::layout(const Shared& shared, const PanelState& state) {
     addKnob(P_CAB_A_PAN, 706, 520, 36, "PAN A");
     addKnob(P_CAB_B_LEVEL, 906, 520, 36, "LEVEL B");
     addKnob(P_CAB_B_PAN, 1106, 520, 36, "PAN B");
-    // Blend/alignment/polarity pills and the pedal's cab bypass switch.
-    addToggle(P_CAB_A_PHASE, 503, 652, 144, 34, "PHASE A", 0);
-    addToggle(P_CAB_B_PHASE, 657, 652, 144, 34, "PHASE B", 0);
-    addToggle(P_CAB_B_ON, 811, 652, 144, 34, "SLOT B ON", 0);
-    addToggle(P_CAB_ALIGN, 965, 652, 170, 34, "AUTO-ALIGN", 0);
-    addToggle(P_CAB_ON, 772, 758, 68, 68, "CAB", 1);
+    // Blend/alignment/polarity pills and one bypass footswitch for each cab.
+    addToggle(P_CAB_A_PHASE, 538, 632, 168, 34, "PHASE A", 0);
+    addToggle(P_CAB_B_PHASE, 722, 632, 168, 34, "PHASE B", 0);
+    addToggle(P_CAB_ALIGN, 906, 632, 190, 34, "AUTO-ALIGN", 0);
+    addToggle(P_CAB_ON, 606, 690, 68, 68, "CAB A", 1);
+    addToggle(P_CAB_B_ON, 938, 690, 68, 68, "CAB B", 1);
   } else {
-    // Sonicake Levitate-style reverb + delay pedal: six knobs and two
-    // footswitches. Silver knob assets use variant 3 for dark labels on cream.
+    // Aleviate reverb + delay pedal: six knobs and two footswitches.
+    // Silver knob assets use variant 3 for dark labels on cream.
     addKnob(P_REVERB_MIX, 450, 350, 34, "REVERB", 3);
     addKnob(P_DELAY_FEEDBACK, 690, 350, 34, "FEEDBACK", 3);
     addKnob(P_DELAY_MIX, 1010, 370, 34, "WET", 3);
@@ -490,6 +575,14 @@ void Panel::layout(const Shared& shared, const PanelState& state) {
     addKnob(P_DELAY_TIME, 690, 545, 34, "TIME", 3);
     addToggle(P_REVERB_ON, 416, 791, 68, 68, "", 1);
     addToggle(P_DELAY_ON, 1096, 791, 68, 68, "", 1);
+    // Host-visible utility strip above the pedal: Delay Sync, musical
+    // divisions, manual BPM fallback, and the separate Reverb Trail control.
+    addToggle(P_DELAY_SYNC, 700, 144, 160, 34, "DELAY SYNC", 0);
+    for (int i = 0; i < 4; ++i) {
+      addMode(P_DELAY_DIV, 872 + i * 56, 146, 52, 30, kDivNames[i], i);
+    }
+    addKnob(P_BPM, 1150, 166, 18, "BPM");
+    addToggle(P_REVERB_TRAIL, 1300, 144, 190, 34, "REVERB TRAIL", 0);
   }
 
   if (state.irOpen) {
@@ -551,7 +644,11 @@ void Panel::beginDrag(const Widget& w, uint32_t param, double x, double y,
   (void)w;
   dragParam_ = param;
   dragStartY_ = y;
+  dragLastY_ = y;
   dragStartValue_ = 0.0;
+  dragValue_ = 0.0;
+  dragMoved_ = false;
+  dragDeadzone_ = 2.0;
   dragMin_ = kParamSpecs[param].min;
   dragMax_ = kParamSpecs[param].max;
   dragFine_ = fine;
@@ -636,7 +733,7 @@ void Panel::activate(Shared& shared, PanelState& state, const Widget& w,
       const double dy = y - w.y;
       if (dx * dx + dy * dy <= (w.r * 0.50) * (w.r * 0.50)) param = w.param2;
     }
-    if (state.lastClickParam == param && now - state.lastClickTime < 0.42) {
+    if (state.lastClickParam == param && now - state.lastClickTime < 0.34) {
       shared.set(param, kParamSpecs[param].def);
       state.lastClickParam = 0xffffffffu;
       state.activeParam = param;
@@ -648,6 +745,7 @@ void Panel::activate(Shared& shared, PanelState& state, const Widget& w,
     state.lastClickTime = now;
     beginDrag(w, param, x, y, false);
     dragStartValue_ = shared.get(param);
+    dragValue_ = dragStartValue_;
     state.activeParam = param;
     state.activeUntil = now + 1.5;
     return;
@@ -698,25 +796,37 @@ bool Panel::pointerMove(Shared& shared, PanelState& state, double x, double y,
     return true;
   }
   if (dragParam_ == 0xffffffffu) return false;
+  double stepPx = dragLastY_ - y;
+  if (!dragMoved_) {
+    // Swallow tiny click jitter so a plain click or right-click never nudges
+    // the value, and require 2 px of motion before tracking starts.
+    const double raw = dragStartY_ - y;
+    if (std::fabs(raw) <= dragDeadzone_) {
+      state.activeParam = dragParam_;
+      state.activeUntil = nowSeconds() + 1.5;
+      return true;
+    }
+    stepPx = raw - (raw > 0.0 ? dragDeadzone_ : -dragDeadzone_);
+    dragMoved_ = true;
+    // A real drag must not arm the double-click reset.
+    state.lastClickParam = 0xffffffffu;
+  }
+  dragLastY_ = y;
   const double span = dragMax_ - dragMin_;
+  // Fine (Shift) changes only subsequent motion, so value never jumps when
+  // Shift is pressed or released mid-drag.
   const double sensitivity = (dragFine_ || fine ? 0.18 : 1.0) / 240.0;
-  // The active drag direction is vertical; x is recorded for host glue.
-  (void)fine;
-  (void)x;
-  // y here is the latest pointer position; callers invoke pointerMove every
-  // motion event, so use the delta from dragStartY_.
-  const double dy = dragStartY_ - y;
-  const double v = std::clamp(dragStartValue_ + dy * span * sensitivity,
-                              dragMin_, dragMax_);
-  shared.set(dragParam_, v);
+  dragValue_ = std::clamp(dragValue_ + stepPx * span * sensitivity,
+                          dragMin_, dragMax_);
+  shared.set(dragParam_, dragValue_);
   state.activeParam = dragParam_;
   state.activeUntil = nowSeconds() + 1.5;
-  (void)lastMotionX_;
   return true;
 }
 
 void Panel::pointerUp() {
   dragParam_ = 0xffffffffu;
+  dragMoved_ = false;
 }
 
 bool Panel::wheel(Shared& shared, PanelState& state, double x, double y,
@@ -1083,7 +1193,7 @@ void Panel::drawCabPage(cairo_t* cr, const Shared& shared, const PanelState& sta
     cairo_arc(cr, 0, 0, 410, 0, 2 * kPi);
     cairo_fill(cr);
     cairo_restore(cr);
-    drawImage(cr, irPedalSurf_, px, py, 1152.0 * sc, 864.0 * sc);
+    drawImage(cr, irPedalSurf_, px, py, 922.0, 691.0);
   } else {
     fillRound(cr, px + 40, py + 30, 840, 660, 26, 0.08, 0.09, 0.11, 1.0);
     strokeRound(cr, px + 40, py + 30, 840, 660, 26, kLine2.r, kLine2.g, kLine2.b, 0.8, 1.2);
@@ -1132,14 +1242,13 @@ void Panel::drawCabPage(cairo_t* cr, const Shared& shared, const PanelState& sta
 }
 
 void Panel::drawTimePage(cairo_t* cr, const Shared& shared, const PanelState& state) const {
-  (void)shared;
   (void)state;
   text(cr, "DELAY + REVERB", 40, 172, 27, 0, kText.r, kText.g, kText.b, true);
-  text(cr, "SONICAKE LEVITATE-STYLE REVERB + DELAY", 42, 194, 10, 0,
+  text(cr, "ALEVIATE REVERB + DELAY", 42, 194, 10, 0,
        kDim.r, kDim.g, kDim.b, false, true);
 
-  // Placeholder Levitate pedal face until the clean layered art is supplied.
-  const double px = 250.0, py = 200.0, pw = 1100.0, ph = 710.0;
+  // Placeholder Aleviate pedal face until clean layered art is supplied.
+  const double px = 250.0, py = 214.0, pw = 1100.0, ph = 696.0;
   cairo_save(cr);
   cairo_translate(cr, 800, 916);
   cairo_scale(cr, 1.0, 0.055);
@@ -1179,13 +1288,13 @@ void Panel::drawTimePage(cairo_t* cr, const Shared& shared, const PanelState& st
   cairo_fill(cr);
 
   const Col navy{0.095, 0.170, 0.310};
-  text(cr, "LEVITATE", 1000, 690, 70, 1, navy.r, navy.g, navy.b, true);
-  text(cr, "SONICAKE", 800, 892, 21, 1, navy.r, navy.g, navy.b, true);
+  text(cr, "ALEVIATE", 1000, 690, 68, 1, navy.r, navy.g, navy.b, true);
+  text(cr, "REVERB + DELAY", 800, 892, 19, 1, navy.r, navy.g, navy.b, true);
   text(cr, "REVERB", 450, 768, 11, 1, navy.r, navy.g, navy.b, false, true);
   text(cr, "DELAY", 1130, 768, 11, 1, navy.r, navy.g, navy.b, false, true);
-  text(cr, "HOLD FOR TRAIL", 504, 824, 9.5, 0, 0.20, 0.18, 0.13, false, true);
-  text(cr, "HOLD FOR TAP", 1076, 824, 9.5, 2, 0.20, 0.18, 0.13, false, true);
-  text(cr, "Placeholder face · final Levitate art pending", 40, 946, 10.5, 0,
+  text(cr, shared.hostTempo.load(std::memory_order_relaxed) ? "HOST" : "MANUAL",
+       1186, 171, 8.5, 0, kDim2.r, kDim2.g, kDim2.b, false, true);
+  text(cr, "Placeholder face · final Aleviate art pending", 40, 946, 10.5, 0,
        kDim2.r, kDim2.g, kDim2.b);
 }
 
@@ -1202,7 +1311,8 @@ void Panel::drawPage(cairo_t* cr, Shared& shared, const PanelState& state) const
 // Widgets
 // ---------------------------------------------------------------------------
 
-void Panel::drawKnob(cairo_t* cr, const Widget& w, double value, bool active) const {
+void Panel::drawKnob(cairo_t* cr, const Widget& w, double value, bool active,
+                     const std::string& readoutOverride) const {
   (void)active;
   // Tre Suite flat-knob language with a realistic brushed-silver knob asset.
   // The track/value arc and label/readout placement match Tre Suite style 3.
@@ -1238,14 +1348,15 @@ void Panel::drawKnob(cairo_t* cr, const Widget& w, double value, bool active) co
   cairo_arc(cr, cx + 1.5, cy + 3.2, r * 1.02, 0, 2 * kPi);
   cairo_fill(cr);
 
-  if (silverKnobSurf_) {
-    // The sprite was pre-rotated so its dark pointer is at 12 o'clock.
+  if (cairo_surface_t* silver = scaledSilver(r)) {
+    // The sprite was pre-rotated so its dark pointer is at 12 o'clock and
+    // cached at this exact display size; rotation is 1:1 pixels.
     const double angle = (-135.0 + 270.0 * norm) * kPi / 180.0;
-    drawRotatedSprite(cr, silverKnobSurf_, cx, cy, (2.0 * r * 1.035) / 256.0,
-                      128.0, 128.0, angle);
+    const double half = cairo_image_surface_get_width(silver) * 0.5;
+    drawRotatedSprite(cr, silver, cx, cy, 1.0, half, half, angle);
   } else if (knobSurf_) {
     const double angle = (-135.0 + 270.0 * norm) * kPi / 180.0;
-    drawRotatedSprite(cr, knobSurf_, cx, cy, (2.0 * r) / 256.0, 128.0, 128.0, angle);
+    drawRotatedSprite(cr, knobSurf_, cx, cy, 1.0, 43.5, 43.5, angle);
   } else {
     // Last-resort Cairo cap.
     const double angle = (135.0 + 270.0 * norm) * kPi / 180.0;
@@ -1266,7 +1377,9 @@ void Panel::drawKnob(cairo_t* cr, const Widget& w, double value, bool active) co
 
   const std::string label = w.label && *w.label ? w.label : def.name;
   static const Shared kFormatOnly;
-  const std::string readout = formatParamValue(kFormatOnly, w.param, value);
+  const std::string readout = readoutOverride.empty()
+                                  ? formatParamValue(kFormatOnly, w.param, value)
+                                  : readoutOverride;
   if (lightPanel) {
     text(cr, label, cx, cy - r - 15.0, 9.5, 1, 0.11, 0.17, 0.28, false, true);
     text(cr, readout, cx, cy + r + 19.0, 11.5, 1, 0.10, 0.15, 0.26, false, true);
@@ -1280,7 +1393,7 @@ void Panel::drawFaceKnob(cairo_t* cr, const Widget& w, const Shared& shared) con
   const double norm = normValue(shared, w.param);
   const double angle = (-135.0 + 270.0 * norm) * kPi / 180.0;
   if (knobSurf_) {
-    drawRotatedSprite(cr, knobSurf_, w.x, w.y, 0.34, 128.0, 128.0, angle);
+    drawRotatedSprite(cr, knobSurf_, w.x, w.y, 1.0, 43.5, 43.5, angle);
   } else {
     // Fallback: a small dark pointer over the generated face.
     cairo_set_source_rgb(cr, 0.06, 0.07, 0.08);
@@ -1315,7 +1428,7 @@ void Panel::drawToggle(cairo_t* cr, const Widget& w, bool on) const {
         cairo_arc(cr, cx, cy, r + 8.0, 0, 2 * kPi);
         cairo_fill(cr);
       }
-      const double size = w.w * 1.08;
+      const double size = 74.0;
       drawImage(cr, pedalButtonSurf_, cx - size * 0.5, cy - size * 0.5, size, size);
       cairo_new_path(cr);
       cairo_set_source_rgba(cr, on ? kMint.r : 0.62, on ? kMint.g : 0.66,
@@ -1485,9 +1598,25 @@ void Panel::drawWidget(cairo_t* cr, const Widget& w, const Shared& shared,
       // FaceKnob whose target param is resolved in layout().
       drawFaceKnob(cr, w, shared);
       break;
-    case Kind::Knob:
-      drawKnob(cr, w, shared.get(w.param), active);
+    case Kind::Knob: {
+      const double value = shared.get(w.param);
+      std::string override;
+      if (w.param == P_DELAY_TIME && shared.get(P_DELAY_SYNC) > 0.5) {
+        const int div = std::clamp(
+            static_cast<int>(std::lround(shared.get(P_DELAY_DIV))), 0, 3);
+        const double ms = 60000.0 / currentBpm(shared) * kDivBeats[div];
+        char buf[48];
+        std::snprintf(buf, sizeof(buf), "%s  %.0f ms", kDivNames[div], ms);
+        override = buf;
+      } else if (w.param == P_BPM && shared.hostTempo.load(std::memory_order_relaxed)) {
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "%.0f BPM",
+                      static_cast<double>(shared.hostBpm.load(std::memory_order_relaxed)));
+        override = buf;
+      }
+      drawKnob(cr, w, value, active, override);
       break;
+    }
   }
 }
 
@@ -1567,17 +1696,16 @@ void Panel::drawIrPicker(cairo_t* cr, const Shared& shared,
 void Panel::draw(cairo_t* cr, Shared& shared, const PanelState& state) {
   layout(shared, state);
 
-  // Background.
-  cairo_set_source_rgb(cr, kBg.r, kBg.g, kBg.b);
-  cairo_rectangle(cr, 0, 0, kPanelWidth, kPanelHeight);
-  cairo_fill(cr);
-  cairo_pattern_t* vg = cairo_pattern_create_radial(800, 430, 80, 800, 430, 980);
-  cairo_pattern_add_color_stop_rgba(vg, 0.0, 0.12, 0.14, 0.17, 0.42);
-  cairo_pattern_add_color_stop_rgba(vg, 1.0, 0.0, 0.0, 0.0, 0.0);
-  cairo_set_source(cr, vg);
-  cairo_rectangle(cr, 0, 72, kPanelWidth, kPanelHeight - 72);
-  cairo_fill(cr);
-  cairo_pattern_destroy(vg);
+  // Background: cached flat colour + radial ambient gradient, blitted 1:1.
+  ensureBackground();
+  if (bgSurf_) {
+    cairo_set_source_surface(cr, bgSurf_, 0, 0);
+    cairo_paint(cr);
+  } else {
+    cairo_set_source_rgb(cr, kBg.r, kBg.g, kBg.b);
+    cairo_rectangle(cr, 0, 0, kPanelWidth, kPanelHeight);
+    cairo_fill(cr);
+  }
 
   drawHeader(cr, shared, state);
   drawPage(cr, shared, state);

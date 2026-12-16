@@ -107,12 +107,12 @@ inline bool decodeIr(const std::string& path, int targetRate,
 }
 
 struct CabSettings {
-  bool on = true;
+  bool aOn = true;
+  bool bOn = false;
   int ir[2] = {0, 1};
   float levelDb[2] = {0.0f, 0.0f};
   float pan[2] = {0.0f, 0.0f};
   bool phase[2] = {false, false};
-  bool bOn = false;
   bool align = true;
 };
 
@@ -177,7 +177,7 @@ public:
 
 private:
   static bool sameConfig(const CabSettings& a, const CabSettings& b) noexcept {
-    if (a.on != b.on || a.bOn != b.bOn || a.align != b.align) return false;
+    if (a.aOn != b.aOn || a.bOn != b.bOn || a.align != b.align) return false;
     for (int i = 0; i < 2; ++i) {
       if (a.ir[i] != b.ir[i] || a.phase[i] != b.phase[i]) return false;
       if (std::fabs(a.levelDb[i] - b.levelDb[i]) > 1e-4f) return false;
@@ -209,8 +209,8 @@ private:
   }
 
   void rebuildIRs() {
-    const bool enabled0 = cfg_.on;
-    const bool enabled1 = cfg_.on && cfg_.bOn;
+    const bool enabled0 = cfg_.aOn;
+    const bool enabled1 = cfg_.bOn;
     enabled_[0] = enabled0;
     enabled_[1] = enabled1;
     const bool has0 = enabled0 && hasIr_[0] && !base_[0].empty();

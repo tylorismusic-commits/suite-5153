@@ -11,10 +11,10 @@ Cairo composites and rotates them at runtime.
 | `controls/pedal_button.png` | `Pedal Button.WEBP` — silver stomp switch | Tight crop, centred 256×256 sprite. Used for Gate, Comp, 808, Cab, Reverb and Delay footswitches. |
 | `cab/ir_pedal.png` | `IMG_1056.WEBP` — fictional IR-loader pedal | Original 1152×864 RGBA geometry. The live display is overlaid at source `(345,182)-(804,246)`; the name rows open the IR browser. |
 
-The Sonicake Levitate photo (`IMG_1065.WEBP`) is a layout reference only. It is
+The Aleviate reference photo (`IMG_1065.WEBP`) is a layout guide only. It is
 not shipped. The current Delay + Reverb pedal face is drawn as a placeholder in
 `src/ui/panel.cpp` using the same six-knob, two-footswitch arrangement until
-clean Levitate assets are supplied.
+clean Aleviate assets are supplied.
 
 `Amp Assets.png` source-derived files are no longer used separately for the
 face SELECT buttons or channel LEDs; those are now composited directly from the

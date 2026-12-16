@@ -26,7 +26,7 @@ int main(int argc, char** argv) {
   assert(plugin);
   const uint32_t nports = lilv_plugin_get_num_ports(plugin);
   std::printf("ports: %u\n", nports);
-  assert(nports == 4 + s5153::P_COUNT + 5);
+  assert(nports == 4 + s5153::P_COUNT + 6);
 
   LilvInstance* inst = lilv_plugin_instantiate(plugin, 48000.0, nullptr);
   assert(inst);

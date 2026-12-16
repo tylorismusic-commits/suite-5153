@@ -3,8 +3,10 @@
 //
 // Control ports mirror the CLAP parameter ids: port = kPortFirstParam + ParamId.
 #include <lv2/atom/atom.h>
+#include <lv2/atom/util.h>
 #include <lv2/core/lv2.h>
 #include <lv2/state/state.h>
+#include <lv2/time/time.h>
 #include <lv2/urid/urid.h>
 
 #include <dlfcn.h>
@@ -35,6 +37,7 @@ enum Port : uint32_t {
   PORT_OUT_PEAK_L,
   PORT_OUT_PEAK_R,
   PORT_LATENCY,
+  PORT_TIME,
   PORT_COUNT
 };
 
@@ -72,6 +75,10 @@ struct Plugin {
   uint32_t chunkType = 0;
   const LV2_URID_Map* map = nullptr;
   const LV2_URID_Unmap* unmap = nullptr;
+  const LV2_Atom_Sequence* timePort = nullptr;
+  LV2_URID positionUrid = 0;
+  LV2_URID bpmUrid = 0;
+  LV2_URID floatUrid = 0;
 };
 
 LV2_Handle instantiate(const LV2_Descriptor*, double rate, const char*,
@@ -89,6 +96,9 @@ LV2_Handle instantiate(const LV2_Descriptor*, double rate, const char*,
   if (p->map) {
     p->stateKey = p->map->map(p->map->handle, kStateUri);
     p->chunkType = p->map->map(p->map->handle, LV2_ATOM__Chunk);
+    p->positionUrid = p->map->map(p->map->handle, LV2_TIME__Position);
+    p->bpmUrid = p->map->map(p->map->handle, LV2_TIME__beatsPerMinute);
+    p->floatUrid = p->map->map(p->map->handle, LV2_ATOM__Float);
   }
   p->engine.prepare(p->sampleRate, p->bundleDir);
   p->engine.setControls(s5153::controlsFrom(p->shared));
@@ -107,6 +117,9 @@ void connectPort(LV2_Handle handle, uint32_t port, void* data) {
     case PORT_OUT_PEAK_L: p->outPeakL = static_cast<float*>(data); break;
     case PORT_OUT_PEAK_R: p->outPeakR = static_cast<float*>(data); break;
     case PORT_LATENCY: p->latency = static_cast<float*>(data); break;
+    case PORT_TIME:
+      p->timePort = static_cast<const LV2_Atom_Sequence*>(data);
+      break;
     default:
       if (!p->ports) {
         p->ports = std::make_unique<float*[]>(PORT_COUNT);
@@ -120,6 +133,7 @@ void connectPort(LV2_Handle handle, uint32_t port, void* data) {
 void activate(LV2_Handle handle) {
   auto* p = static_cast<Plugin*>(handle);
   p->engine.reset();
+  p->shared.hostTempo.store(false, std::memory_order_relaxed);
   p->engine.setControls(s5153::controlsFrom(p->shared));
   if (p->latency) *p->latency = static_cast<float>(p->engine.latencySamples());
 }
@@ -148,6 +162,29 @@ void run(LV2_Handle handle, uint32_t frames) {
       }
     }
     p->portsSeen = true;
+  }
+
+  // Read host transport tempo (time:Position beatsPerMinute) when present.
+  if (p->timePort && p->positionUrid && p->bpmUrid && p->floatUrid) {
+    auto* seq = const_cast<LV2_Atom_Sequence*>(p->timePort);
+    LV2_ATOM_SEQUENCE_FOREACH(seq, ev) {
+      if (ev->body.type != p->positionUrid) continue;
+      const auto* obj = reinterpret_cast<const LV2_Atom_Object*>(&ev->body);
+      const LV2_Atom* bpmAtom = nullptr;
+      LV2_Atom_Object_Query query[] = {
+          {p->bpmUrid, &bpmAtom},
+          LV2_ATOM_OBJECT_QUERY_END,
+      };
+      lv2_atom_object_query(obj, query);
+      if (bpmAtom && bpmAtom->type == p->floatUrid &&
+          bpmAtom->size == sizeof(float)) {
+        const float bpm = reinterpret_cast<const LV2_Atom_Float*>(bpmAtom)->body;
+        if (std::isfinite(bpm) && bpm > 20.0f && bpm < 400.0f) {
+          p->shared.hostBpm.store(bpm, std::memory_order_relaxed);
+          p->shared.hostTempo.store(true, std::memory_order_relaxed);
+        }
+      }
+    }
   }
 
   p->engine.setControls(s5153::controlsFrom(p->shared));

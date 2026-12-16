@@ -16,19 +16,28 @@ Initial working alpha.
 - Dual real-IR cab loader: TK Signature pack + nine CC0 Jester Dyne cabinets,
   Metal Rhythm 1 default, I Am Ready preloaded in Slot B, Level/Pan/Phase and
   peak-based Auto-align.
-- Levitate-style Delay + Reverb page: Reverb/Decay, Feedback/Time, Wet/Dry and
-  Reverb/Delay footswitches. DSP currently uses fixed Tape delay and Plate
-  reverb voicings; Wet and Dry are independent controls.
+- Aleviate Delay + Reverb page: Reverb/Decay, Feedback/Time, Wet/Dry and
+  Reverb/Delay footswitches. DSP uses fixed Tape delay and Plate reverb
+  voicings; Wet and Dry are independent controls.
+- Delay Sync with 1/4, 1/8, 1/8., 1/16 divisions, host-tempo following through
+  CLAP transport (VST3 inherits it), manual BPM fallback, and a separate
+  Reverb Trail toggle that lets the tail decay after reverb bypass. All are
+  host parameters, available for automation and MIDI mapping.
+- Cab page has independent CAB A and CAB B bypass footswitches (no Slot B On
+  pill), with the switches placed higher on the pedal body.
 - Realistic raster controls: chicken-head amp knobs, brushed-silver knobs,
   silver pedal-button switches, and a fictional IR-loader pedal whose screen
   shows the two loaded IR names and opens the browser when clicked.
+- Smooth knob dragging: 2 px dead-zone, incremental (Shift-smooth) deltas,
+  double-click reset only after clean clicks, cached background/art/sprites
+  and a fast editor redraw cadence while dragging.
 - Face SELECT buttons aligned to the physical switches; live channel LEDs
   (Green Clean, Blue Crunch, Red Lead); unused second Ch 3 lens removed; power
   jewel aligned inside its metal ring.
 - 1600×1000 Cairo/X11 editor with Amp, Pedals, Cab and Delay + Reverb pages.
 - Formats: CLAP, VST3 (via clap-wrapper), LV2 + X11 UI, standalone.
 - User IR import by drag-and-drop into `$XDG_DATA_HOME/Suite5153/IRs`.
-- 58 host parameters (hidden last-1/2 UI memory and fixed internal tone/mode
+- 62 host parameters (hidden last-1/2 UI memory plus fixed internal tone/mode
   settings); CLAP and LV2 state save/restore.
 - Fixed 128-sample reporting latency for cab/dry alignment.
 - First-pass voicing calibrated against Kai Down and NAM Pack 2 EL34 amp-only

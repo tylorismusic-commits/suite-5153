@@ -70,6 +70,10 @@ inline std::string formatParamValue(const Shared&, uint32_t id, double value) {
     std::snprintf(buf, sizeof(buf), "%.0f ms", 20.0 + 980.0 * value);
     return buf;
   }
+  if (id == P_BPM) {
+    std::snprintf(buf, sizeof(buf), "%.0f BPM", value);
+    return buf;
+  }
   if (id == P_CAB_A_PAN || id == P_CAB_B_PAN) {
     if (std::fabs(value) < 0.5) return "Centre";
     std::snprintf(buf, sizeof(buf), "%s %.0f%%",

@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "dsp/ir_library.hpp"
@@ -142,7 +143,8 @@ private:
   void drawIrPicker(cairo_t* cr, const Shared& shared, const PanelState& state) const;
   void drawWidget(cairo_t* cr, const Widget& w, const Shared& shared,
                   const PanelState& state) const;
-  void drawKnob(cairo_t* cr, const Widget& w, double value, bool active) const;
+  void drawKnob(cairo_t* cr, const Widget& w, double value, bool active,
+                const std::string& readoutOverride = {}) const;
   void drawFaceKnob(cairo_t* cr, const Widget& w, const Shared& shared) const;
   void drawFaceDual(cairo_t* cr, const Widget& w, const Shared& shared) const;
   void drawToggle(cairo_t* cr, const Widget& w, bool on) const;
@@ -170,6 +172,8 @@ private:
                    double width = 1.0) const;
   double nowSeconds() const;
   void scanLibrary(const Shared& shared);
+  cairo_surface_t* scaledSilver(double r) const;
+  void ensureBackground();
 
   std::vector<Widget> widgets_;
   std::vector<IrEntry> irs_;
@@ -179,17 +183,23 @@ private:
 
   uint32_t dragParam_ = 0xffffffffu;
   double dragStartY_ = 0.0;
+  double dragLastY_ = 0.0;
   double dragStartValue_ = 0.0;
+  double dragValue_ = 0.0;
+  double dragDeadzone_ = 2.0;
   double dragMin_ = 0.0;
   double dragMax_ = 1.0;
   bool dragFine_ = false;
+  bool dragMoved_ = false;
   double lastMotionX_ = 0.0;
   int irScrollMax_ = 0;
 
   cairo_surface_t* grain_ = nullptr;
+  cairo_surface_t* bgSurf_ = nullptr;
   cairo_surface_t* headSurf_ = nullptr;
   cairo_surface_t* knobSurf_ = nullptr;
   cairo_surface_t* silverKnobSurf_ = nullptr;
+  mutable std::vector<std::pair<int, cairo_surface_t*>> silverCache_;
   cairo_surface_t* pedalButtonSurf_ = nullptr;
   cairo_surface_t* irPedalSurf_ = nullptr;
   void* ft_ = nullptr;

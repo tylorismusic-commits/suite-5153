@@ -65,11 +65,14 @@ int main(int argc, char** argv) {
   Controls c = controlsFrom(s);
   CHECK(c.power);
   CHECK(c.channel == 2);
-  CHECK(c.cabOn);
+  CHECK(c.cabAOn);
   CHECK(c.cabIr[0] == 0 && c.cabIr[1] == 1);
   CHECK(!c.cabBOn);
   CHECK(c.cabAlign);
   CHECK(c.outputDb == 0.0f);
+  CHECK(!c.delaySync);
+  CHECK(c.delayDiv == 1);
+  CHECK(!c.reverbTrail);
   CHECK(std::string(formatParamValue(s, P_CHANNEL, 2)) == "Lead");
   CHECK(std::string(formatParamValue(s, P_DELAY_TIME, 0.5)) == "510 ms");
 
@@ -94,6 +97,33 @@ int main(int argc, char** argv) {
     e.process(l.data(), r.data(), static_cast<int>(l.size()), &m);
     CHECK(finiteAndAudible(l, r));
     CHECK(m.inPeakLDb > -30.0f);
+  }
+
+  // Host/manual BPM sync and Reverb Trail remain finite and audible.
+  {
+    Shared t;
+    t.hostBpm.store(132.0f, std::memory_order_relaxed);
+    t.hostTempo.store(true, std::memory_order_relaxed);
+    CHECK(std::fabs(controlsFrom(t).bpm - 132.0f) < 1e-6f);
+    t.set(P_DELAY_ON, 1);
+    t.set(P_DELAY_SYNC, 1);
+    t.set(P_DELAY_DIV, 3); // 1/16 at 132 BPM
+    t.set(P_REVERB_ON, 1);
+    t.set(P_REVERB_TRAIL, 1);
+    Engine e;
+    e.prepare(48000.0f, assets);
+    e.setControls(controlsFrom(t));
+    std::vector<float> l(24000), r(24000);
+    fillDi(l, r);
+    e.process(l.data(), r.data(), static_cast<int>(l.size()), nullptr);
+    CHECK(finiteAndAudible(l, r));
+    // Bypass reverb while trail is on: the tail must still be finite.
+    t.set(P_REVERB_ON, 0);
+    std::vector<float> l2(24000), r2(24000);
+    fillDi(l2, r2);
+    e.setControls(controlsFrom(t));
+    e.process(l2.data(), r2.data(), static_cast<int>(l2.size()), nullptr);
+    CHECK(finiteAndAudible(l2, r2));
   }
 
   // Power-off must be a finite, delayed dry path rather than silence.

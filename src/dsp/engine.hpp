@@ -64,6 +64,7 @@ public:
     spring_.reset();
     cab_.reset();
     latencyDelay_.reset();
+    reverbWasOn_ = false;
     controls_ = Controls{};
   }
 
@@ -85,6 +86,7 @@ public:
       if (c.reverbMode == 0) plate_.reset();
       else if (c.reverbMode == 1) room_.reset();
       else spring_.reset();
+      reverbWasOn_ = false;
     }
 
     // Gate / comp / 808.
@@ -109,22 +111,31 @@ public:
     dc.level = c.driveLevel;
     drive_.setControls(dc);
 
-    // Delay.
+    // Delay. BPM sync replaces the free Time knob with a musical division of
+    // the host/manual tempo; the Time knob remains live as the free fallback.
+    float delayTime = std::clamp(c.delayTime, 0.0f, 1.0f);
+    if (c.delaySync) {
+      static constexpr float kBeats[4] = {1.0f, 0.5f, 0.75f, 0.25f};
+      const float bpm = std::clamp(c.bpm, 20.0f, 400.0f);
+      const float ms = (60000.0f / bpm) *
+                       kBeats[std::clamp(c.delayDiv, 0, 3)];
+      delayTime = std::clamp((ms - 20.0f) / 980.0f, 0.0f, 1.0f);
+    }
     stomp::modules::TapeEchoControls tc;
-    tc.time = c.delayTime;
+    tc.time = delayTime;
     tc.feedback = c.delayFeedback;
     tc.wow = c.delayMod;
     tc.tone = c.delayTone;
     tc.mix = 1.0f;  // engine runs the delay fully wet, then applies Wet/Dry
     tape_.setControls(tc);
     stomp::modules::AnalogDelayControls ac;
-    ac.time = c.delayTime;
+    ac.time = delayTime;
     ac.feedback = c.delayFeedback;
     ac.tone = c.delayTone;
     ac.mix = 1.0f;
     analog_.setControls(ac);
     stomp::modules::DigitalDelayControls dc2;
-    dc2.time = c.delayTime;
+    dc2.time = delayTime;
     dc2.feedback = c.delayFeedback;
     dc2.tone = c.delayTone;
     dc2.mix = 1.0f;
@@ -176,7 +187,7 @@ public:
 
     // Cab.
     CabSettings cs;
-    cs.on = c.cabOn;
+    cs.aOn = c.cabAOn;
     for (int s = 0; s < 2; ++s) {
       cs.ir[s] = c.cabIr[s];
       cs.levelDb[s] = c.cabLevel[s];
@@ -203,6 +214,7 @@ public:
       inPeakL = std::max(inPeakL, std::fabs(rawL));
       inPeakR = std::max(inPeakR, std::fabs(rawR));
       if (!power) {
+        reverbWasOn_ = false;
         float dl = rawL;
         float dr = rawR;
         latencyDelay_.process(dl, dr);
@@ -222,7 +234,7 @@ public:
     if (power) {
       amp_.process(left, right, frames, nullptr);
 
-      const bool cabSound = controls_.cabOn && cab_.active();
+      const bool cabSound = cab_.active();
       for (int i = 0; i < frames; ++i) {
         float l = left[i];
         float r = right[i];
@@ -244,6 +256,19 @@ public:
           if (controls_.reverbMode == 0) plate_.process(l, r);
           else if (controls_.reverbMode == 1) room_.process(l, r);
           else spring_.process(l, r);
+          reverbWasOn_ = true;
+        } else if (controls_.reverbTrail && reverbWasOn_) {
+          // Reverb footswitch is off, but Trail lets the wet tank keep
+          // decaying from zero input instead of hard-cutting the tail.
+          const float dryL = l, dryR = r;
+          float tailL = 0.0f, tailR = 0.0f;
+          if (controls_.reverbMode == 0) plate_.process(tailL, tailR);
+          else if (controls_.reverbMode == 1) room_.process(tailL, tailR);
+          else spring_.process(tailL, tailR);
+          l = dryL + tailL;
+          r = dryR + tailR;
+        } else {
+          reverbWasOn_ = false;
         }
         l *= outGain;
         r *= outGain;
@@ -305,6 +330,7 @@ private:
   std::string resourceDir_;
   bool prepared_ = false;
   Controls controls_;
+  bool reverbWasOn_ = false;
   int lastModeDelay_ = -1;
   int lastModeReverb_ = -1;
 
