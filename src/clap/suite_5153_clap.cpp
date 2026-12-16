@@ -6,6 +6,7 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
+#include <X11/cursorfont.h>
 #include <cairo-xlib.h>
 #include <dlfcn.h>
 #include <sys/time.h>
@@ -149,6 +150,10 @@ private:
         XCreateWindow(dpy, parent, 0, 0, current.width, current.height, 0,
                       CopyFromParent, InputOutput, CopyFromParent, CWEventMask,
                       &attrs);
+    // Always pin an explicit arrow cursor on the editor window; some XWayland
+    // compositors otherwise leave the inherited cursor undefined/hidden.
+    const Cursor arrowCursor = XCreateFontCursor(dpy, XC_left_ptr);
+    XDefineCursor(dpy, win, arrowCursor);
 
     const UiSize minSize = sizeForScale(kMinUiScale);
     const UiSize maxSize = sizeForScale(kMaxUiScale);
@@ -274,6 +279,7 @@ private:
       window_ = 0;
     }
     XDestroyWindow(dpy, win);
+    XFreeCursor(dpy, arrowCursor);
     XCloseDisplay(dpy);
   }
 
@@ -283,10 +289,9 @@ private:
     const double s = scale();
     switch (ev.type) {
       case ButtonPress: {
-        if (display_ && window_) {
-          XSetInputFocus(display_, window_, RevertToParent, CurrentTime);
-          XFlush(display_);
-        }
+        // Do not call XSetInputFocus on this child window: under KWin/
+        // KineticWE XWayland that focus change makes the compositor hide the
+        // pointer. The panel has no text controls that need X key focus.
         const bool fine = (ev.xbutton.state & ShiftMask) != 0;
         const double x = ev.xbutton.x / s;
         const double y = ev.xbutton.y / s;

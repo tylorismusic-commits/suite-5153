@@ -134,6 +134,44 @@ void drawRedJewel(cairo_t* cr, double cx, double cy, double coverR,
   cairo_stroke(cr);
 }
 
+// Tint a supplied clear-lens pedal LED when its effect is engaged.  The
+// baked bezel and dome stay visible underneath the translucent glow.
+void drawAleviateLight(cairo_t* cr, double cx, double cy, double r, bool on) {
+  if (!on) return;
+  cairo_save(cr);
+  cairo_pattern_t* halo = cairo_pattern_create_radial(
+      cx, cy, r * 0.70, cx, cy, r * 2.8);
+  cairo_pattern_add_color_stop_rgba(halo, 0.0, 1.0, 0.30, 0.20, 0.46);
+  cairo_pattern_add_color_stop_rgba(halo, 0.40, 1.0, 0.20, 0.12, 0.22);
+  cairo_pattern_add_color_stop_rgba(halo, 1.0, 1.0, 0.12, 0.08, 0.0);
+  cairo_new_path(cr);
+  cairo_arc(cr, cx, cy, r * 2.8, 0, 2 * kPi);
+  cairo_set_source(cr, halo);
+  cairo_fill(cr);
+  cairo_pattern_destroy(halo);
+
+  cairo_new_path(cr);
+  cairo_arc(cr, cx, cy, r, 0, 2 * kPi);
+  cairo_clip(cr);
+  cairo_pattern_t* lens = cairo_pattern_create_radial(
+      cx - r * 0.28, cy - r * 0.32, r * 0.08, cx, cy, r * 1.08);
+  cairo_pattern_add_color_stop_rgba(lens, 0.0, 1.0, 0.90, 0.80, 0.95);
+  cairo_pattern_add_color_stop_rgba(lens, 0.24, 1.0, 0.46, 0.34, 0.94);
+  cairo_pattern_add_color_stop_rgba(lens, 0.66, 0.94, 0.12, 0.11, 0.86);
+  cairo_pattern_add_color_stop_rgba(lens, 1.0, 0.42, 0.02, 0.02, 0.72);
+  cairo_new_path(cr);
+  cairo_arc(cr, cx, cy, r, 0, 2 * kPi);
+  cairo_set_source(cr, lens);
+  cairo_fill(cr);
+  cairo_pattern_destroy(lens);
+
+  cairo_new_path(cr);
+  cairo_set_source_rgba(cr, 1.0, 0.94, 0.90, 0.82);
+  cairo_arc(cr, cx - r * 0.28, cy - r * 0.32, r * 0.22, 0, 2 * kPi);
+  cairo_fill(cr);
+  cairo_restore(cr);
+}
+
 constexpr double kDivBeats[4] = {1.0, 0.5, 0.75, 0.25};
 const char* const kDivNames[4] = {"1/4", "1/8", "1/8.", "1/16"};
 
@@ -232,11 +270,21 @@ void Panel::loadFont(const std::string& resourceDir) {
     if (!ts808KnobSurf_) ts808KnobSurf_ = load("ui/pedals/ts808_knob.png");
     if (!gateBodySurf_) replaceSurface(gateBodySurf_, load("ui/pedals/gate_body.png"), 393, 680);
     if (!compBodySurf_) replaceSurface(compBodySurf_, load("ui/pedals/compressor_body.png"), 385, 680);
-    if (!bossKnobGateSurf_) {
-      replaceSurface(bossKnobGateSurf_, load("ui/pedals/boss_knob.png"), 66, 66);
+    if (!bossKnobGateBodySurf_) {
+      replaceSurface(bossKnobGateBodySurf_,
+                     load("ui/pedals/boss_knob_body.png"), 66, 66);
     }
-    if (!bossKnobCompSurf_) {
-      replaceSurface(bossKnobCompSurf_, load("ui/pedals/boss_knob.png"), 70, 70);
+    if (!bossKnobGatePointerSurf_) {
+      replaceSurface(bossKnobGatePointerSurf_,
+                     load("ui/pedals/boss_knob_pointer.png"), 66, 66);
+    }
+    if (!bossKnobCompBodySurf_) {
+      replaceSurface(bossKnobCompBodySurf_,
+                     load("ui/pedals/boss_knob_body.png"), 70, 70);
+    }
+    if (!bossKnobCompPointerSurf_) {
+      replaceSurface(bossKnobCompPointerSurf_,
+                     load("ui/pedals/boss_knob_pointer.png"), 70, 70);
     }
     if (!aleviateBodySurf_) {
       replaceSurface(aleviateBodySurf_, load("ui/pedals/aleviate_body.png"), 938, 696);
@@ -692,9 +740,11 @@ void Panel::layout(const Shared& shared, const PanelState& state) {
     artKnob(P_DELAY_DRY, alevX(770.05), alevY(373.0), 34.0, 3);
     artKnob(P_REVERB_DECAY, alevX(243.15), alevY(455.0), 34.0, 3);
     artKnob(P_DELAY_TIME, alevX(413.8), alevY(454.0), 34.0, 3);
-    addToggle(P_REVERB_ON, alevX(327.0) - 37.0, alevY(670.0) - 37.0,
+    // Footswitches sit in the lower body panel, below the baked REVERB and
+    // DELAY LED lenses so the lights stay visible and live.
+    addToggle(P_REVERB_ON, alevX(326.5) - 37.0, alevY(771.0) - 37.0,
               74.0, 74.0, "", 1);
-    addToggle(P_DELAY_ON, alevX(702.0) - 37.0, alevY(670.0) - 37.0,
+    addToggle(P_DELAY_ON, alevX(697.0) - 37.0, alevY(771.0) - 37.0,
               74.0, 74.0, "", 1);
     // Host-visible utility strip above the pedal: Delay Sync, musical
     // divisions, manual BPM fallback, and the separate Reverb Trail control.
@@ -1392,6 +1442,13 @@ void Panel::drawTimePage(cairo_t* cr, const Shared& shared, const PanelState& st
     cairo_fill(cr);
     cairo_restore(cr);
     drawImage(cr, aleviateBodySurf_, kAleviateX, kAleviateY, 938.0, 696.0);
+    // The two supplied clear-lens LEDs sit beside the REVERB/DELAY labels;
+    // tint them live when their effect is engaged.
+    const double lightR = 16.0 * kAleviateScale;
+    drawAleviateLight(cr, alevX(326.5), alevY(673.0), lightR,
+                      shared.get(P_REVERB_ON) > 0.5);
+    drawAleviateLight(cr, alevX(697.0), alevY(672.5), lightR,
+                      shared.get(P_DELAY_ON) > 0.5);
   } else {
     fillRound(cr, kAleviateX, kAleviateY, 938.0, 696.0, 22,
               0.78, 0.75, 0.58, 1.0);
@@ -1707,11 +1764,28 @@ void Panel::drawWidget(cairo_t* cr, const Widget& w, const Shared& shared,
       const double norm = normValue(shared, w.param);
       const double angle = (-135.0 + 270.0 * norm) * kPi / 180.0;
       cairo_surface_t* sprite = nullptr;
+      cairo_surface_t* body = nullptr;
       if (w.variant == 0) sprite = ts808KnobSurf_;
-      else if (w.variant == 1) sprite = bossKnobGateSurf_;
-      else if (w.variant == 2) sprite = bossKnobCompSurf_;
-      else if (w.variant == 3) sprite = aleviateKnobSurf_;
-      if (sprite) {
+      else if (w.variant == 1) {
+        body = bossKnobGateBodySurf_;
+        sprite = bossKnobGatePointerSurf_;
+      } else if (w.variant == 2) {
+        body = bossKnobCompBodySurf_;
+        sprite = bossKnobCompPointerSurf_;
+      } else if (w.variant == 3) sprite = aleviateKnobSurf_;
+      if (body) {
+        // The supplied Boss knob has directional lighting baked into the
+        // black skirt. Keep the shaded body fixed in light space and rotate
+        // only the pointer/tab overlay, so the knob spins without wobbling.
+        const int bw = cairo_image_surface_get_width(body);
+        const int bh = cairo_image_surface_get_height(body);
+        drawImage(cr, body, w.x - bw * 0.5, w.y - bh * 0.5,
+                  static_cast<double>(bw), static_cast<double>(bh));
+        if (sprite) {
+          const double half = cairo_image_surface_get_width(sprite) * 0.5;
+          drawRotatedSprite(cr, sprite, w.x, w.y, 1.0, half, half, angle);
+        }
+      } else if (sprite) {
         const double half = cairo_image_surface_get_width(sprite) * 0.5;
         drawRotatedSprite(cr, sprite, w.x, w.y, 1.0, half, half, angle);
       } else {

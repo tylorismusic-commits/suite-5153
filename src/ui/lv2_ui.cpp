@@ -123,10 +123,9 @@ struct Ui {
         }
         break;
       case ButtonPress: {
-        if (dpy && win) {
-          XSetInputFocus(dpy, win, RevertToParent, CurrentTime);
-          XFlush(dpy);
-        }
+        // Avoid XSetInputFocus on this embedded child window; under some
+        // XWayland compositors the focus change hides the mouse pointer, and
+        // this UI has no text fields that need X key focus.
         const bool fine = (ev.xbutton.state & ShiftMask) != 0;
         if (ev.xbutton.button == Button4) {
           panel.wheel(shared, state, toLogicalX(ev.xbutton.x),

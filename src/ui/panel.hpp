@@ -207,8 +207,10 @@ private:
   cairo_surface_t* ts808KnobSurf_ = nullptr;
   cairo_surface_t* compBodySurf_ = nullptr;
   cairo_surface_t* gateBodySurf_ = nullptr;
-  cairo_surface_t* bossKnobGateSurf_ = nullptr;
-  cairo_surface_t* bossKnobCompSurf_ = nullptr;
+  cairo_surface_t* bossKnobGateBodySurf_ = nullptr;
+  cairo_surface_t* bossKnobGatePointerSurf_ = nullptr;
+  cairo_surface_t* bossKnobCompBodySurf_ = nullptr;
+  cairo_surface_t* bossKnobCompPointerSurf_ = nullptr;
   cairo_surface_t* aleviateBodySurf_ = nullptr;
   cairo_surface_t* aleviateKnobSurf_ = nullptr;
   void* ft_ = nullptr;

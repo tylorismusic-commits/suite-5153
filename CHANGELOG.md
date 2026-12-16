@@ -40,6 +40,15 @@ Initial working alpha.
 - Delay + Reverb card uses the supplied Aleviate body and matching knob art,
   replacing the placeholder face; all six knobs and both footswitch targets
   follow the baked control-panel layout.
+- Boss knobs are split into a fixed shaded body and a rotating pointer/tab
+  overlay so the baked specular highlight no longer orbits and makes the knob
+  look wobbly while turning.
+- Aleviate footswitches moved to the lower body panel beneath the baked
+  REVERB/DELAY LED lenses; the lenses stay visible and glow live when their
+  effects are engaged.
+- X11 editors no longer call `XSetInputFocus` on button press (there is no
+  text entry to focus), and the plugin/standalone windows pin an explicit arrow
+  cursor, avoiding hidden-pointer and focus issues on XWayland compositors.
 - Realistic raster controls: chicken-head amp knobs, brushed-silver knobs,
   silver pedal-button switches, and a fictional IR-loader pedal whose screen
   shows the two loaded IR names and opens the browser when clicked.

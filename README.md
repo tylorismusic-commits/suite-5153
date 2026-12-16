@@ -31,9 +31,10 @@ arc and label placement.
 The **Pedals** page has a Tight Gate, an 1176-style FET compressor and a
 TS9/808 overdrive. Gate and Comp use the supplied NS-2 and CS-3 pedal bodies
 with live Boss knobs (Threshold/Decay and Level/Tone/Attack/Sustain), live red
-status/reduction LEDs and their baked footswitches as bypass targets. Comp's
-Tone is a real pre-amp high-shelf (±9 dB at 2.6 kHz) available as a host
-parameter. The 808 uses the supplied green TS808 pedal art (floating top knobs
+status/reduction LEDs and their baked footswitches as bypass targets. The Boss
+knob is split into a fixed shaded body and rotating indicator so its specular
+highlight stays still as the knob turns. Comp's Tone is a real pre-amp
+high-shelf (±9 dB at 2.6 kHz) available as a host parameter. The 808 uses the supplied green TS808 pedal art (floating top knobs
 cropped off) with live black knobs on its three sockets, a live red status LED
 and its baked metal footswitch as the bypass target. The **Cab** page is a
 fictional IR-loader pedal: the screen shows the loaded Slot A and Slot B IR
@@ -59,8 +60,9 @@ host-parameter utility strip:
 
 All three controls and the BPM knob are ordinary parameters, so they can be
 automated and MIDI-mapped in the host. The Aleviate face uses the supplied
-pedal body and matching knob art, with live knobs on all six positions and
-pedal-button footswitches for Reverb and Delay.
+pedal body and matching knob art, with live knobs on all six positions. The
+baked Reverb and Delay LED lenses stay visible above the pedal-button
+footswitches and light up when their effect is engaged.
 
 ## Defaults
 
@@ -176,7 +178,8 @@ Current raster assets are documented in [assets/ui/README.md](assets/ui/README.m
 - Fictional IR-loader pedal from `IMG_1056.WEBP`.
 - TS808 overdrive pedal body and matching live black knobs from `IMG_1058.WEBP`.
 - NS-2 Gate and CS-3 Compressor pedal bodies from `Gate.webp` and
-  `Compressor.webp`, sharing the supplied `Boss Knob.webp` live knob art.
+  `Compressor.webp`, sharing the supplied `Boss Knob.webp` live knob art (a
+  fixed shaded body plus rotating pointer layer).
 - Aleviate Delay + Reverb pedal body from `Aleviate.webp` and matching live
   knobs from `Aleviate Knob.webp`.
 

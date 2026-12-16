@@ -110,6 +110,25 @@ if(S5153_BUILD_WRAPPERS)
     endif()
   endif()
 
+  # Keep an explicit arrow cursor on the standalone X11 host window (and the
+  # plugin container window it parents) so XWayland compositors cannot drop it.
+  set(_cw_x11_gui
+    "${CMAKE_SOURCE_DIR}/third_party/clap-wrapper/src/detail/standalone/linux/x11_gui.cpp")
+  if(EXISTS "${_cw_x11_gui}")
+    file(READ "${_cw_x11_gui}" _cw_x11_gui_text)
+    if(NOT _cw_x11_gui_text MATCHES "S5153_DEFAULT_CURSOR")
+      string(REPLACE "#include <X11/Xutil.h>"
+        "#include <X11/Xutil.h>\n#include <X11/cursorfont.h>"
+        _cw_x11_gui_text "${_cw_x11_gui_text}")
+      string(REPLACE
+        "  gc = XCreateGC(display, window, 0, nullptr);"
+        "  gc = XCreateGC(display, window, 0, nullptr);\n  // S5153_DEFAULT_CURSOR: pin the standard arrow cursor on the host window.\n  XDefineCursor(display, window, XCreateFontCursor(display, XC_left_ptr));"
+        _cw_x11_gui_text "${_cw_x11_gui_text}")
+      file(WRITE "${_cw_x11_gui}" "${_cw_x11_gui_text}")
+      message(STATUS "clap-wrapper: pinned default cursor on standalone X11 window")
+    endif()
+  endif()
+
   add_library(suite_5153_vst3 MODULE)
   target_add_vst3_wrapper(
     TARGET suite_5153_vst3

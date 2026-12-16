@@ -176,9 +176,14 @@ int main(int argc, char** argv) {
   // Time page: two Aleviate footswitches, six knobs and the utility strip.
   click(panel, s, st, 520, 95);
   CHECK(st.page == 3);
-  click(panel, s, st, 991, 720); // Delay footswitch
+  // Tapping the baked LED lenses must not bypass the effects.
+  click(panel, s, st, 614, 724); // Reverb LED
+  click(panel, s, st, 986, 723); // Delay LED
+  CHECK(std::lround(s.get(P_REVERB_ON)) == 0);
+  CHECK(std::lround(s.get(P_DELAY_ON)) == 0);
+  click(panel, s, st, 987, 822); // Delay footswitch below the LED
   CHECK(std::lround(s.get(P_DELAY_ON)) == 1);
-  click(panel, s, st, 615, 720); // Reverb footswitch
+  click(panel, s, st, 617, 822); // Reverb footswitch below the LED
   CHECK(std::lround(s.get(P_REVERB_ON)) == 1);
   const double oldDry = s.get(P_DELAY_DRY);
   drag(1059, 423, -60); // Dry knob
