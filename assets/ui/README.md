@@ -11,7 +11,7 @@ Cairo composites and rotates them at runtime.
 | `controls/pedal_button.png` | `Pedal Button.WEBP` — silver stomp switch | Tight crop, centred 256×256 sprite. Used for Gate, Comp, 808, Cab, Reverb and Delay footswitches. |
 | `cab/ir_pedal.png` | `IMG_1056.WEBP` — fictional IR-loader pedal | Original 1152×864 RGBA geometry. The live display is overlaid at source `(345,182)-(804,246)`; the name rows open the IR browser. |
 | `pedals/ts808_body.png` | `IMG_1058.WEBP` — green TS808 pedal | Cropped to the pedal body `(110,250)-(720,1220)` so the floating knob row is removed; scaled to 428×680 for the Pedals page. |
-| `pedals/ts808_knob.png` | `IMG_1059.WEBP` — supplied black overdrive knob | Cropped around the knob centre with a small margin, resized to 94×94 (pointer at 12 o'clock), pivot centre. Live OVERDRIVE, TONE and LEVEL knobs rotate this sprite on the three sockets; the baked red LED and metal footswitch stay in the art. |
+| `pedals/ts808_knob.png` | `IMG_1059.WEBP` — supplied black overdrive knob | Cropped around the knob centre, scaled to an ~82 px knob inside an 88×88 transparent canvas (pointer at 12 o'clock), pivot centre, so the rim never clips. Knob centres are fitted to the 11-dot rings around each socket. Live OVERDRIVE, TONE and LEVEL knobs rotate this sprite on the three sockets; the baked red LED and metal footswitch stay in the art. |
 
 The Aleviate reference photo (`IMG_1065.WEBP`) is a layout guide only. It is
 not shipped. The current Delay + Reverb pedal face is drawn as a placeholder in

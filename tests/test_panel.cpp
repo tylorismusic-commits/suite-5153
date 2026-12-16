@@ -115,7 +115,7 @@ int main(int argc, char** argv) {
   // TS808 art: live black TONE knob on its socket and baked footswitch target.
   {
     const double oldTone = s.get(P_DRIVE_TONE);
-    drag(1305, 405, 60);
+    drag(1304, 402, 60);
     CHECK(s.get(P_DRIVE_TONE) > oldTone + 0.2);
     click(panel, s, st, 1304, 770);
     CHECK(std::lround(s.get(P_DRIVE_ON)) == 1);

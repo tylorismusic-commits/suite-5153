@@ -550,13 +550,15 @@ void Panel::layout(const Shared& shared, const PanelState& state) {
       k.param = param;
       k.x = ts808X(sx);
       k.y = ts808Y(sy);
-      k.r = 47.0;
-      k.w = k.h = 94.0;
+      k.r = 44.0;
+      k.w = k.h = 88.0;
       widgets_.push_back(k);
     };
-    tsKnob(P_DRIVE_DRIVE, 269.0, 396.0); // OVERDRIVE socket
-    tsKnob(P_DRIVE_TONE, 417.0, 514.0);  // TONE socket
-    tsKnob(P_DRIVE_LEVEL, 563.0, 396.0); // LEVEL socket
+    // Socket centres fitted to the 11-dot rings around each shaft (source
+    // image coordinates). These keep the knobs concentric with the ticks.
+    tsKnob(P_DRIVE_DRIVE, 267.7, 395.8); // OVERDRIVE socket
+    tsKnob(P_DRIVE_TONE, 415.65, 508.9); // TONE socket
+    tsKnob(P_DRIVE_LEVEL, 560.8, 394.9); // LEVEL socket
     // The pedal's own metal footswitch is the bypass target; no extra button
     // art is drawn over it, only the live LED above shows the state.
     Widget fs;
@@ -1686,7 +1688,7 @@ void Panel::drawWidget(cairo_t* cr, const Widget& w, const Shared& shared,
       const double norm = normValue(shared, w.param);
       const double angle = (-135.0 + 270.0 * norm) * kPi / 180.0;
       if (ts808KnobSurf_) {
-        drawRotatedSprite(cr, ts808KnobSurf_, w.x, w.y, 1.0, 47.0, 47.0, angle);
+        drawRotatedSprite(cr, ts808KnobSurf_, w.x, w.y, 1.0, 44.0, 44.0, angle);
       } else {
         cairo_new_path(cr);
         cairo_set_source_rgb(cr, 0.055, 0.06, 0.065);
