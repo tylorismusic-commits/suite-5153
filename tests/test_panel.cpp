@@ -112,6 +112,38 @@ int main(int argc, char** argv) {
   // Page tabs.
   click(panel, s, st, 220, 95);
   CHECK(st.page == 1);
+  // Gate (NS-2 art): Boss knobs for Threshold/Decay and baked footswitch.
+  {
+    const double oldThresh = s.get(P_GATE_THRESH);
+    drag(262, 327, 60);
+    CHECK(s.get(P_GATE_THRESH) > oldThresh + 0.2);
+    const double oldDecay = s.get(P_GATE_DECAY);
+    drag(341, 327, -60);
+    CHECK(s.get(P_GATE_DECAY) < oldDecay - 0.2);
+    click(panel, s, st, 300, 730);
+    CHECK(std::lround(s.get(P_GATE_ON)) == 1);
+    click(panel, s, st, 300, 730);
+    CHECK(std::lround(s.get(P_GATE_ON)) == 0);
+  }
+  // Compressor (CS-3 art): Level/Tone/Attack/Sustain knobs and baked switch.
+  {
+    const double oldLevel = s.get(P_COMP_OUTPUT);
+    drag(682, 330, 60);
+    CHECK(s.get(P_COMP_OUTPUT) > oldLevel + 0.2);
+    const double oldTone = s.get(P_COMP_TONE);
+    drag(760, 330, 60);
+    CHECK(s.get(P_COMP_TONE) > oldTone + 0.2);
+    const double oldAttack = s.get(P_COMP_ATTACK);
+    drag(839, 330, 60);
+    CHECK(s.get(P_COMP_ATTACK) > oldAttack + 0.2);
+    const double oldSustain = s.get(P_COMP_RATIO);
+    drag(917, 330, 60);
+    CHECK(s.get(P_COMP_RATIO) > oldSustain + 0.2);
+    click(panel, s, st, 800, 745);
+    CHECK(std::lround(s.get(P_COMP_ON)) == 1);
+    click(panel, s, st, 800, 745);
+    CHECK(std::lround(s.get(P_COMP_ON)) == 0);
+  }
   // TS808 art: live black TONE knob on its socket and baked footswitch target.
   {
     const double oldTone = s.get(P_DRIVE_TONE);
@@ -144,16 +176,28 @@ int main(int argc, char** argv) {
   // Time page: two Aleviate footswitches, six knobs and the utility strip.
   click(panel, s, st, 520, 95);
   CHECK(st.page == 3);
-  click(panel, s, st, 1130, 825); // Delay footswitch
+  click(panel, s, st, 991, 720); // Delay footswitch
   CHECK(std::lround(s.get(P_DELAY_ON)) == 1);
-  click(panel, s, st, 450, 825);  // Reverb footswitch
+  click(panel, s, st, 615, 720); // Reverb footswitch
   CHECK(std::lround(s.get(P_REVERB_ON)) == 1);
   const double oldDry = s.get(P_DELAY_DRY);
-  drag(1250, 370, -60); // Dry knob
+  drag(1059, 423, -60); // Dry knob
   CHECK(s.get(P_DELAY_DRY) < oldDry - 0.2);
   const double oldWet = s.get(P_DELAY_MIX);
-  drag(1010, 370, 60); // Wet knob
+  drag(888, 421, 60); // Wet knob
   CHECK(s.get(P_DELAY_MIX) > oldWet + 0.2);
+  const double oldFeedback = s.get(P_DELAY_FEEDBACK);
+  drag(701, 337, 60); // Feedback knob
+  CHECK(s.get(P_DELAY_FEEDBACK) > oldFeedback + 0.2);
+  const double oldTime = s.get(P_DELAY_TIME);
+  drag(702, 504, -60); // Time knob
+  CHECK(s.get(P_DELAY_TIME) < oldTime - 0.2);
+  const double oldReverb = s.get(P_REVERB_MIX);
+  drag(530, 334, 60); // Reverb knob
+  CHECK(s.get(P_REVERB_MIX) > oldReverb + 0.2);
+  const double oldDecay = s.get(P_REVERB_DECAY);
+  drag(531, 505, -60); // Decay knob
+  CHECK(s.get(P_REVERB_DECAY) < oldDecay - 0.2);
   click(panel, s, st, 780, 161);   // DELAY SYNC pill
   CHECK(std::lround(s.get(P_DELAY_SYNC)) == 1);
   click(panel, s, st, 1010, 161);  // 1/8. division (index 2)

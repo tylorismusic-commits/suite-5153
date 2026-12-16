@@ -31,6 +31,15 @@ Initial working alpha.
   knobs use the supplied `IMG_1059` asset with an 88px transparent canvas,
   fitted to the centre of each 11-dot socket ring so the rim never clips and
   the tick dots stay visible.
+- Gate and Compressor cards use the supplied NS-2 and CS-3 pedal bodies with
+  the shared Boss knob as live knob art. Comp maps Level/Tone/Attack/Sustain,
+  adding `Comp Tone` as a ±9 dB pre-amp high-shelf; Gate maps
+  Threshold/Decay with the input meter driving the REDUCTION LED. Both use
+  their baked footswitches as bypass targets and overlaid live red status LEDs.
+  Controls absent from the new pedal faces are retained as hidden parameters.
+- Delay + Reverb card uses the supplied Aleviate body and matching knob art,
+  replacing the placeholder face; all six knobs and both footswitch targets
+  follow the baked control-panel layout.
 - Realistic raster controls: chicken-head amp knobs, brushed-silver knobs,
   silver pedal-button switches, and a fictional IR-loader pedal whose screen
   shows the two loaded IR names and opens the browser when clicked.
@@ -43,7 +52,7 @@ Initial working alpha.
 - 1600×1000 Cairo/X11 editor with Amp, Pedals, Cab and Delay + Reverb pages.
 - Formats: CLAP, VST3 (via clap-wrapper), LV2 + X11 UI, standalone.
 - User IR import by drag-and-drop into `$XDG_DATA_HOME/Suite5153/IRs`.
-- 62 host parameters (hidden last-1/2 UI memory plus fixed internal tone/mode
+- 63 host parameters (hidden last-1/2 UI memory plus fixed internal tone/mode
   settings); CLAP and LV2 state save/restore.
 - Fixed 128-sample reporting latency for cab/dry alignment.
 - First-pass voicing calibrated against Kai Down and NAM Pack 2 EL34 amp-only

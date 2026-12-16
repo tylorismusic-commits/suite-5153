@@ -205,6 +205,12 @@ private:
   cairo_surface_t* irPedalSurf_ = nullptr;
   cairo_surface_t* ts808BodySurf_ = nullptr;
   cairo_surface_t* ts808KnobSurf_ = nullptr;
+  cairo_surface_t* compBodySurf_ = nullptr;
+  cairo_surface_t* gateBodySurf_ = nullptr;
+  cairo_surface_t* bossKnobGateSurf_ = nullptr;
+  cairo_surface_t* bossKnobCompSurf_ = nullptr;
+  cairo_surface_t* aleviateBodySurf_ = nullptr;
+  cairo_surface_t* aleviateKnobSurf_ = nullptr;
   void* ft_ = nullptr;
   void* ftFace_ = nullptr;
   cairo_font_face_t* font_ = nullptr;

@@ -13,6 +13,7 @@
 #include <string>
 
 #include "amp/engine.hpp"
+#include <hdsp/biquad.hpp>
 #include "dsp/cab_engine.hpp"
 #include "dsp/controls.hpp"
 #include "stomp/modules/delay_pedals.hpp"
@@ -36,6 +37,8 @@ public:
     amp_.prepare(sr_);
     gate_.prepare(sr_);
     comp_.prepare(sr_);
+    compToneL_.highShelf(2600.0f, 0.0f, 0.7f, sr_);
+    compToneR_.highShelf(2600.0f, 0.0f, 0.7f, sr_);
     drive_.prepare(sr_);
     tape_.prepare(sr_);
     analog_.prepare(sr_);
@@ -55,6 +58,8 @@ public:
     amp_.reset();
     gate_.reset();
     comp_.reset();
+    compToneL_.reset();
+    compToneR_.reset();
     drive_.reset();
     tape_.reset();
     analog_.reset();
@@ -104,6 +109,11 @@ public:
     cc.release = c.compRelease;
     cc.output = c.compOutput;
     comp_.setControls(cc);
+    {
+      const float toneDb = (c.compTone - 0.5f) * 18.0f; // +/-9 dB high shelf
+      compToneL_.highShelf(2600.0f, toneDb, 0.7f, sr_);
+      compToneR_.highShelf(2600.0f, toneDb, 0.7f, sr_);
+    }
 
     stomp::modules::Drive808Controls dc;
     dc.drive = c.drive808;
@@ -225,7 +235,11 @@ public:
       float l = rawL * inGain;
       float r = rawR * inGain;
       if (controls_.gateOn) gate_.process(l, r);
-      if (controls_.compOn) comp_.process(l, r);
+      if (controls_.compOn) {
+        comp_.process(l, r);
+        l = compToneL_.process(l);
+        r = compToneR_.process(r);
+      }
       if (controls_.driveOn) drive_.process(l, r);
       left[i] = l;
       right[i] = r;
@@ -337,6 +351,8 @@ private:
   amp::Engine amp_;
   stomp::modules::GatePedal gate_;
   stomp::modules::FetComp comp_;
+  hdsp::Biquad compToneL_;
+  hdsp::Biquad compToneR_;
   stomp::modules::Drive808 drive_;
   CabEngine cab_;
   LatencyDelay latencyDelay_;

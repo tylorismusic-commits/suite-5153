@@ -87,6 +87,7 @@ enum ParamId : uint32_t {
   P_DELAY_DIV,
   P_BPM,
   P_REVERB_TRAIL,
+  P_COMP_TONE,
 
   P_COUNT
 };
@@ -147,13 +148,13 @@ inline constexpr ParamSpec kParamSpecs[P_COUNT] = {
     {"gate_on", "Gate On", "Pedals", 0, 1, 0, true, false, true, nullptr, {}},
     {"gate_thresh", "Gate Threshold", "Pedals", 0, 1, 0.50, false, false, false, "%", {}},
     {"gate_decay", "Gate Decay", "Pedals", 0, 1, 0.35, false, false, false, "%", {}},
-    {"gate_range", "Gate Range", "Pedals", 0, 1, 0.60, false, false, false, "%", {}},
+    {"gate_range", "Gate Range", "Pedals", 0, 1, 0.60, false, true, false, "%", {}},
     {"comp_on", "Comp On", "Pedals", 0, 1, 0, true, false, true, nullptr, {}},
-    {"comp_input", "Comp Input", "Pedals", 0, 1, 0.35, false, false, false, "%", {}},
-    {"comp_ratio", "Comp Ratio", "Pedals", 0, 1, 0.45, false, false, false, "%", {}},
+    {"comp_input", "Comp Input", "Pedals", 0, 1, 0.35, false, true, false, "%", {}},
+    {"comp_ratio", "Comp Sustain", "Pedals", 0, 1, 0.45, false, false, false, "%", {}},
     {"comp_attack", "Comp Attack", "Pedals", 0, 1, 0.15, false, false, false, "%", {}},
-    {"comp_release", "Comp Release", "Pedals", 0, 1, 0.30, false, false, false, "%", {}},
-    {"comp_output", "Comp Output", "Pedals", 0, 1, 0.50, false, false, false, "%", {}},
+    {"comp_release", "Comp Release", "Pedals", 0, 1, 0.30, false, true, false, "%", {}},
+    {"comp_output", "Comp Level", "Pedals", 0, 1, 0.50, false, false, false, "%", {}},
     {"drive_on", "808 On", "Pedals", 0, 1, 0, true, false, true, nullptr, {}},
     {"drive_drive", "808 Drive", "Pedals", 0, 1, 0.28, false, false, false, "%", {}},
     {"drive_tone", "808 Tone", "Pedals", 0, 1, 0.50, false, false, false, "%", {}},
@@ -195,6 +196,7 @@ inline constexpr ParamSpec kParamSpecs[P_COUNT] = {
      labelsOf(kDivLabels)},
     {"bpm", "BPM", "Delay", 40, 240, 120, false, false, false, "BPM", {}},
     {"reverb_trail", "Reverb Trail", "Reverb", 0, 1, 0, true, false, true, nullptr, {}},
+    {"comp_tone", "Comp Tone", "Pedals", 0, 1, 0.50, false, false, false, "%", {}},
 };
 
 static_assert(sizeof(kParamSpecs) / sizeof(kParamSpecs[0]) == P_COUNT,
@@ -306,6 +308,7 @@ inline Controls controlsFrom(const Shared& s) noexcept {
   c.compAttack = clamp01(s.get(P_COMP_ATTACK));
   c.compRelease = clamp01(s.get(P_COMP_RELEASE));
   c.compOutput = clamp01(s.get(P_COMP_OUTPUT));
+  c.compTone = clamp01(s.get(P_COMP_TONE));
 
   c.driveOn = s.get(P_DRIVE_ON) > 0.5;
   c.drive808 = clamp01(s.get(P_DRIVE_DRIVE));

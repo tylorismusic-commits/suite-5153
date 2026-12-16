@@ -332,7 +332,7 @@
         a lv2:InputPort , lv2:ControlPort ;
         lv2:index 29 ;
         lv2:symbol "comp_ratio" ;
-        lv2:name "Comp Ratio" ;
+        lv2:name "Comp Sustain" ;
         lv2:default 0.45 ;
         lv2:minimum 0 ;
         lv2:maximum 1 ;
@@ -365,7 +365,7 @@
         a lv2:InputPort , lv2:ControlPort ;
         lv2:index 32 ;
         lv2:symbol "comp_output" ;
-        lv2:name "Comp Output" ;
+        lv2:name "Comp Level" ;
         lv2:default 0.50 ;
         lv2:minimum 0 ;
         lv2:maximum 1 ;
@@ -752,8 +752,19 @@
     ]
     ,
         [
-        a lv2:OutputPort , lv2:ControlPort ;
+        a lv2:InputPort , lv2:ControlPort ;
         lv2:index 66 ;
+        lv2:symbol "comp_tone" ;
+        lv2:name "Comp Tone" ;
+        lv2:default 0.50 ;
+        lv2:minimum 0 ;
+        lv2:maximum 1 ;
+        units:unit units:pc ;
+    ]
+    ,
+        [
+        a lv2:OutputPort , lv2:ControlPort ;
+        lv2:index 67 ;
         lv2:symbol "in_peak_l" ;
         lv2:name "Input Peak Left" ;
         lv2:default -120 ;
@@ -764,7 +775,7 @@
     ,
         [
         a lv2:OutputPort , lv2:ControlPort ;
-        lv2:index 67 ;
+        lv2:index 68 ;
         lv2:symbol "in_peak_r" ;
         lv2:name "Input Peak Right" ;
         lv2:default -120 ;
@@ -775,7 +786,7 @@
     ,
         [
         a lv2:OutputPort , lv2:ControlPort ;
-        lv2:index 68 ;
+        lv2:index 69 ;
         lv2:symbol "out_peak_l" ;
         lv2:name "Output Peak Left" ;
         lv2:default -120 ;
@@ -786,7 +797,7 @@
     ,
         [
         a lv2:OutputPort , lv2:ControlPort ;
-        lv2:index 69 ;
+        lv2:index 70 ;
         lv2:symbol "out_peak_r" ;
         lv2:name "Output Peak Right" ;
         lv2:default -120 ;
@@ -797,7 +808,7 @@
     ,
         [
         a lv2:OutputPort , lv2:ControlPort ;
-        lv2:index 70 ;
+        lv2:index 71 ;
         lv2:symbol "latency" ;
         lv2:name "Latency" ;
         lv2:default 0 ;
@@ -810,7 +821,7 @@
     ,
         [
         a lv2:InputPort , lv2:AtomPort ;
-        lv2:index 71 ;
+        lv2:index 72 ;
         lv2:symbol "time" ;
         lv2:name "Time" ;
         atom:bufferType atom:Sequence ;

@@ -35,6 +35,7 @@ struct Controls {
   float compAttack = 0.15f;
   float compRelease = 0.30f;
   float compOutput = 0.50f;
+  float compTone = 0.50f;
 
   bool driveOn = false;
   float drive808 = 0.28f;

@@ -75,6 +75,7 @@ int main(int argc, char** argv) {
   CHECK(!c.reverbTrail);
   CHECK(std::string(formatParamValue(s, P_CHANNEL, 2)) == "Lead");
   CHECK(std::string(formatParamValue(s, P_DELAY_TIME, 0.5)) == "510 ms");
+  CHECK(std::fabs(c.compTone - 0.5f) < 1e-6f);
 
   // Every channel processes cleanly with every effect enabled.
   for (int ch = 0; ch < 3; ++ch) {
@@ -97,6 +98,39 @@ int main(int argc, char** argv) {
     e.process(l.data(), r.data(), static_cast<int>(l.size()), &m);
     CHECK(finiteAndAudible(l, r));
     CHECK(m.inPeakLDb > -30.0f);
+  }
+
+  // Compressor TONE is a real pre-amp high-shelf, not a dead control.
+  {
+    auto renderComp = [&](double tone, std::vector<float>& l,
+                          std::vector<float>& r) {
+      Shared t;
+      t.set(P_COMP_ON, 1);
+      t.set(P_COMP_TONE, tone);
+      Engine e;
+      e.prepare(48000.0f, assets);
+      e.setControls(controlsFrom(t));
+      l.resize(8192);
+      r.resize(8192);
+      for (size_t i = 0; i < l.size(); ++i) {
+        const double tt = static_cast<double>(i) / 48000.0;
+        const float x = static_cast<float>(
+            0.30 * std::sin(2.0 * M_PI * 4200.0 * tt) *
+            std::exp(-tt * 1.5));
+        l[i] = r[i] = x;
+      }
+      e.process(l.data(), r.data(), static_cast<int>(l.size()), nullptr);
+    };
+    std::vector<float> darkL, darkR, brightL, brightR;
+    renderComp(0.0, darkL, darkR);
+    renderComp(1.0, brightL, brightR);
+    CHECK(finiteAndAudible(darkL, darkR));
+    CHECK(finiteAndAudible(brightL, brightR));
+    float diff = 0.0f;
+    for (size_t i = 0; i < darkL.size(); ++i) {
+      diff = std::max(diff, std::fabs(darkL[i] - brightL[i]));
+    }
+    CHECK(diff > 1.0e-3f);
   }
 
   // Host/manual BPM sync and Reverb Trail remain finite and audible.

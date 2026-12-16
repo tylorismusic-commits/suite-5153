@@ -80,6 +80,60 @@ constexpr double kTs808Scale = 680.0 / 970.0;
 double ts808X(double sourceX) { return kTs808X + (sourceX - 110.0) * kTs808Scale; }
 double ts808Y(double sourceY) { return kTs808Y + (sourceY - 250.0) * kTs808Scale; }
 
+// Compressor body crop (224,4)-(800,1022), displayed at (608,220) 385x680.
+constexpr double kCompX = 608.0, kCompY = 220.0, kCompScale = 680.0 / 1018.0;
+double compX(double sourceX) { return kCompX + (sourceX - 224.0) * kCompScale; }
+double compY(double sourceY) { return kCompY + (sourceY - 4.0) * kCompScale; }
+
+// Gate body crop (471,51)-(838,686), displayed at (104,220) 393x680.
+constexpr double kGateX = 104.0, kGateY = 220.0, kGateScale = 680.0 / 635.0;
+double gateX(double sourceX) { return kGateX + (sourceX - 471.0) * kGateScale; }
+double gateY(double sourceY) { return kGateY + (sourceY - 51.0) * kGateScale; }
+
+// Aleviate body crop (44,165)-(979,859), displayed at (331,214) 938x696.
+constexpr double kAleviateX = 331.0, kAleviateY = 214.0;
+constexpr double kAleviateScale = 696.0 / 694.0;
+double alevX(double sourceX) { return kAleviateX + (sourceX - 44.0) * kAleviateScale; }
+double alevY(double sourceY) { return kAleviateY + (sourceY - 165.0) * kAleviateScale; }
+
+// Draw a live red pedal jewel over a baked lens.
+void drawRedJewel(cairo_t* cr, double cx, double cy, double coverR,
+                  double lensR, double glowR, bool on) {
+  cairo_new_path(cr);
+  cairo_set_source_rgb(cr, 0.030, 0.036, 0.042);
+  cairo_arc(cr, cx, cy, coverR, 0, 2 * kPi);
+  cairo_fill(cr);
+  if (on) {
+    cairo_new_path(cr);
+    cairo_set_source_rgba(cr, kRed.r, kRed.g, kRed.b, 0.22);
+    cairo_arc(cr, cx, cy, glowR, 0, 2 * kPi);
+    cairo_fill(cr);
+    cairo_pattern_t* g = cairo_pattern_create_radial(
+        cx - lensR * 0.30, cy - lensR * 0.34, lensR * 0.06, cx, cy, lensR);
+    cairo_pattern_add_color_stop_rgb(g, 0.0, 1.0, 0.78, 0.72);
+    cairo_pattern_add_color_stop_rgb(g, 0.30, 0.98, 0.25, 0.23);
+    cairo_pattern_add_color_stop_rgb(g, 0.75, 0.62, 0.05, 0.06);
+    cairo_pattern_add_color_stop_rgb(g, 1.0, 0.21, 0.015, 0.02);
+    cairo_new_path(cr);
+    cairo_arc(cr, cx, cy, lensR, 0, 2 * kPi);
+    cairo_set_source(cr, g);
+    cairo_fill(cr);
+    cairo_pattern_destroy(g);
+    cairo_set_source_rgba(cr, 1.0, 0.88, 0.84, 0.84);
+    cairo_arc(cr, cx - lensR * 0.30, cy - lensR * 0.35, lensR * 0.19, 0, 2 * kPi);
+    cairo_fill(cr);
+  } else {
+    cairo_set_source_rgb(cr, 0.12, 0.030, 0.035);
+    cairo_arc(cr, cx, cy, lensR, 0, 2 * kPi);
+    cairo_fill(cr);
+  }
+  cairo_new_path(cr);
+  cairo_set_source_rgba(cr, 0.72, 0.75, 0.78, 0.55);
+  cairo_set_line_width(cr, 1.2);
+  cairo_arc(cr, cx, cy, lensR + 0.4, 0, 2 * kPi);
+  cairo_stroke(cr);
+}
+
 constexpr double kDivBeats[4] = {1.0, 0.5, 0.75, 0.25};
 const char* const kDivNames[4] = {"1/4", "1/8", "1/8.", "1/16"};
 
@@ -176,6 +230,20 @@ void Panel::loadFont(const std::string& resourceDir) {
       replaceSurface(ts808BodySurf_, load("ui/pedals/ts808_body.png"), 428, 680);
     }
     if (!ts808KnobSurf_) ts808KnobSurf_ = load("ui/pedals/ts808_knob.png");
+    if (!gateBodySurf_) replaceSurface(gateBodySurf_, load("ui/pedals/gate_body.png"), 393, 680);
+    if (!compBodySurf_) replaceSurface(compBodySurf_, load("ui/pedals/compressor_body.png"), 385, 680);
+    if (!bossKnobGateSurf_) {
+      replaceSurface(bossKnobGateSurf_, load("ui/pedals/boss_knob.png"), 66, 66);
+    }
+    if (!bossKnobCompSurf_) {
+      replaceSurface(bossKnobCompSurf_, load("ui/pedals/boss_knob.png"), 70, 70);
+    }
+    if (!aleviateBodySurf_) {
+      replaceSurface(aleviateBodySurf_, load("ui/pedals/aleviate_body.png"), 938, 696);
+    }
+    if (!aleviateKnobSurf_) {
+      replaceSurface(aleviateKnobSurf_, load("ui/pedals/aleviate_knob.png"), 68, 68);
+    }
   }
   Shared dummy;
   scanLibrary(dummy);
@@ -530,47 +598,52 @@ void Panel::layout(const Shared& shared, const PanelState& state) {
     addKnob(P_INPUT, 690, 900, 26, "INPUT", 2);
     addKnob(P_OUTPUT, 850, 900, 26, "OUTPUT", 2);
   } else if (state.page == 1) {
-    const double cx[3] = {300, 800, 1300};
-    // Gate.
-    addKnob(P_GATE_THRESH, cx[0] - 92, 470, 34, "THRESH");
-    addKnob(P_GATE_DECAY, cx[0], 470, 34, "DECAY");
-    addKnob(P_GATE_RANGE, cx[0] + 92, 470, 34, "RANGE");
-    addToggle(P_GATE_ON, cx[0] - 32, 746, 64, 64, "GATE", 1);
-    // Comp.
-    addKnob(P_COMP_INPUT, cx[1] - 96, 430, 34, "INPUT");
-    addKnob(P_COMP_RATIO, cx[1], 430, 34, "RATIO");
-    addKnob(P_COMP_ATTACK, cx[1] + 96, 430, 34, "ATTACK");
-    addKnob(P_COMP_RELEASE, cx[1] - 50, 610, 34, "RELEASE");
-    addKnob(P_COMP_OUTPUT, cx[1] + 50, 610, 34, "OUTPUT");
-    addToggle(P_COMP_ON, cx[1] - 32, 750, 64, 64, "COMP", 1);
-    // 808: the green TS808 pedal art with live black knobs on its sockets.
-    auto tsKnob = [&](uint32_t param, double sx, double sy) {
+    auto artKnob = [&](uint32_t param, double x, double y, double r, int variant) {
       Widget k;
       k.kind = Kind::ArtKnob;
       k.param = param;
-      k.x = ts808X(sx);
-      k.y = ts808Y(sy);
-      k.r = 44.0;
-      k.w = k.h = 88.0;
+      k.x = x;
+      k.y = y;
+      k.r = r;
+      k.w = k.h = r * 2.0;
+      k.variant = variant;
       widgets_.push_back(k);
     };
-    // Socket centres fitted to the 11-dot rings around each shaft (source
-    // image coordinates). These keep the knobs concentric with the ticks.
-    tsKnob(P_DRIVE_DRIVE, 267.7, 395.8); // OVERDRIVE socket
-    tsKnob(P_DRIVE_TONE, 415.65, 508.9); // TONE socket
-    tsKnob(P_DRIVE_LEVEL, 560.8, 394.9); // LEVEL socket
-    // The pedal's own metal footswitch is the bypass target; no extra button
-    // art is drawn over it, only the live LED above shows the state.
-    Widget fs;
-    fs.kind = Kind::Toggle;
-    fs.param = P_DRIVE_ON;
-    fs.variant = 8;
-    fs.x = ts808X(414.0) - 75.0;
-    fs.y = ts808Y(1035.0) - 62.0;
-    fs.w = 150.0;
-    fs.h = 124.0;
-    widgets_.push_back(fs);
-    (void)cx;
+    auto footTarget = [&](uint32_t param, double x, double y, double w, double h) {
+      Widget f;
+      f.kind = Kind::Toggle;
+      f.param = param;
+      f.variant = 8;
+      f.x = x;
+      f.y = y;
+      f.w = w;
+      f.h = h;
+      widgets_.push_back(f);
+    };
+
+    // Gate: NS-2 body with two Boss knobs (Threshold, Decay) and the baked
+    // metal footswitch as the bypass target. MODE is part of the art.
+    artKnob(P_GATE_THRESH, gateX(618.95), gateY(151.0), 33.0, 1);
+    artKnob(P_GATE_DECAY, gateX(692.6), gateY(151.0), 33.0, 1);
+    footTarget(P_GATE_ON, gateX(511.0), gateY(432.0),
+               gateX(802.0) - gateX(511.0), gateY(624.0) - gateY(432.0));
+
+    // Compressor: CS-3 body with four Boss knobs (Level, Tone, Attack,
+    // Sustain) and the baked black footswitch as the bypass target.
+    artKnob(P_COMP_OUTPUT, compX(334.4), compY(168.0), 35.0, 2);
+    artKnob(P_COMP_TONE, compX(452.0), compY(168.0), 35.0, 2);
+    artKnob(P_COMP_ATTACK, compX(569.9), compY(168.0), 35.0, 2);
+    artKnob(P_COMP_RATIO, compX(687.1), compY(168.0), 35.0, 2);
+    footTarget(P_COMP_ON, compX(276.0), compY(612.0),
+               compX(750.0) - compX(276.0), compY(969.0) - compY(612.0));
+
+    // 808: the green TS808 pedal art with live black knobs on its sockets.
+    // Socket centres fitted to the 11-dot rings around each shaft.
+    artKnob(P_DRIVE_DRIVE, ts808X(267.7), ts808Y(395.8), 44.0, 0);
+    artKnob(P_DRIVE_TONE, ts808X(415.65), ts808Y(508.9), 44.0, 0);
+    artKnob(P_DRIVE_LEVEL, ts808X(560.8), ts808Y(394.9), 44.0, 0);
+    footTarget(P_DRIVE_ON, ts808X(414.0) - 75.0, ts808Y(1035.0) - 62.0,
+               150.0, 124.0);
   } else if (state.page == 2) {
     // IR-loader pedal. Inner screen is mapped from source (345..804, 182..246)
     // at the image placement used by drawCabPage.
@@ -600,16 +673,29 @@ void Panel::layout(const Shared& shared, const PanelState& state) {
     addToggle(P_CAB_ON, 606, 690, 68, 68, "CAB A", 1);
     addToggle(P_CAB_B_ON, 938, 690, 68, 68, "CAB B", 1);
   } else {
-    // Aleviate reverb + delay pedal: six knobs and two footswitches.
-    // Silver knob assets use variant 3 for dark labels on cream.
-    addKnob(P_REVERB_MIX, 450, 350, 34, "REVERB", 3);
-    addKnob(P_DELAY_FEEDBACK, 690, 350, 34, "FEEDBACK", 3);
-    addKnob(P_DELAY_MIX, 1010, 370, 34, "WET", 3);
-    addKnob(P_DELAY_DRY, 1250, 370, 34, "DRY", 3);
-    addKnob(P_REVERB_DECAY, 450, 545, 34, "DECAY", 3);
-    addKnob(P_DELAY_TIME, 690, 545, 34, "TIME", 3);
-    addToggle(P_REVERB_ON, 416, 791, 68, 68, "", 1);
-    addToggle(P_DELAY_ON, 1096, 791, 68, 68, "", 1);
+    // Aleviate reverb + delay pedal: the supplied body art with six live
+    // knobs and two round pedal-button bypass switches.
+    auto artKnob = [&](uint32_t param, double x, double y, double r, int variant) {
+      Widget k;
+      k.kind = Kind::ArtKnob;
+      k.param = param;
+      k.x = x;
+      k.y = y;
+      k.r = r;
+      k.w = k.h = r * 2.0;
+      k.variant = variant;
+      widgets_.push_back(k);
+    };
+    artKnob(P_REVERB_MIX, alevX(242.75), alevY(285.0), 34.0, 3);
+    artKnob(P_DELAY_FEEDBACK, alevX(413.35), alevY(288.0), 34.0, 3);
+    artKnob(P_DELAY_MIX, alevX(599.85), alevY(371.0), 34.0, 3);
+    artKnob(P_DELAY_DRY, alevX(770.05), alevY(373.0), 34.0, 3);
+    artKnob(P_REVERB_DECAY, alevX(243.15), alevY(455.0), 34.0, 3);
+    artKnob(P_DELAY_TIME, alevX(413.8), alevY(454.0), 34.0, 3);
+    addToggle(P_REVERB_ON, alevX(327.0) - 37.0, alevY(670.0) - 37.0,
+              74.0, 74.0, "", 1);
+    addToggle(P_DELAY_ON, alevX(702.0) - 37.0, alevY(670.0) - 37.0,
+              74.0, 74.0, "", 1);
     // Host-visible utility strip above the pedal: Delay Sync, musical
     // divisions, manual BPM fallback, and the separate Reverb Trail control.
     addToggle(P_DELAY_SYNC, 700, 144, 160, 34, "DELAY SYNC", 0);
@@ -1168,96 +1254,58 @@ void Panel::drawPedalPage(cairo_t* cr, const Shared& shared, const PanelState& s
   text(cr, "GATE  →  COMP  →  808  →  AMP", 42, 194, 10, 0,
        kDim.r, kDim.g, kDim.b, false, true);
 
-  struct Card { double x; const char* title; const char* sub; Col accent; };
-  const Card cards[2] = {
-      {130, "GATE", "TIGHT GATE", kMint},
-      {630, "COMP", "FET COMPRESSOR", kAmber},
-  };
-  for (const auto& card : cards) {
-    cairo_pattern_t* g = cairo_pattern_create_linear(0, 220, 0, 900);
-    cairo_pattern_add_color_stop_rgb(g, 0.0, 0.125, 0.145, 0.170);
-    cairo_pattern_add_color_stop_rgb(g, 1.0, 0.060, 0.072, 0.088);
-    roundRect(cr, card.x, 220, 340, 680, 16);
-    cairo_set_source(cr, g);
-    cairo_fill(cr);
-    cairo_pattern_destroy(g);
-    strokeRound(cr, card.x, 220, 340, 680, 16, card.accent.r, card.accent.g,
-                card.accent.b, 0.38, 1.2);
-    fillRound(cr, card.x + 34, 238, 120, 4, 2, card.accent.r, card.accent.g,
-              card.accent.b, 0.85);
-    text(cr, card.title, card.x + 34, 288, 25, 0, kText.r, kText.g, kText.b, true);
-    text(cr, card.sub, card.x + 34, 307, 9.5, 0, kDim.r, kDim.g, kDim.b, false, true);
-    cairo_set_source_rgba(cr, 0.75, 0.79, 0.83, 0.5);
-    for (int i = 0; i < 4; ++i) {
-      const double sx = card.x + (i < 2 ? 18 : 322);
-      const double sy = i % 2 ? 882 : 238;
-      cairo_arc(cr, sx, sy, 3.2, 0, 2 * kPi);
-      cairo_fill(cr);
-    }
-    cairo_set_source_rgba(cr, 0.40, 0.44, 0.49, 0.25);
-    cairo_set_line_width(cr, 1.0);
-    cairo_move_to(cr, card.x + 34, 690);
-    cairo_line_to(cr, card.x + 306, 690);
-    cairo_stroke(cr);
-  }
-
-  // 808: the supplied green pedal art, top knobs cropped off; live black
-  // knobs are drawn on the three sockets and the baked metal footswitch is
-  // the bypass target.
-  if (ts808BodySurf_) {
+  auto shadow = [&](double cx, double cy, double rx) {
     cairo_save(cr);
-    cairo_translate(cr, kTs808X + 214.0, kTs808Y + 692.0);
-    cairo_scale(cr, 1.0, 0.06);
+    cairo_translate(cr, cx, cy);
+    cairo_scale(cr, 1.0, 0.065);
     cairo_new_path(cr);
     cairo_set_source_rgba(cr, 0, 0, 0, 0.50);
-    cairo_arc(cr, 0, 0, 205, 0, 2 * kPi);
+    cairo_arc(cr, 0, 0, rx, 0, 2 * kPi);
     cairo_fill(cr);
     cairo_restore(cr);
+  };
+
+  // Gate (NS-2 art): 393x680 at (104,220).
+  if (gateBodySurf_) {
+    shadow(kGateX + 196.5, kGateY + 688.0, 188.0);
+    drawImage(cr, gateBodySurf_, kGateX, kGateY, 393.0, 680.0);
+  } else {
+    fillRound(cr, kGateX, kGateY, 393.0, 680.0, 16, 0.08, 0.09, 0.11, 1.0);
+    text(cr, "GATE", kGateX + 24, kGateY + 52, 25, 0, kText.r, kText.g, kText.b, true);
+  }
+
+  // Compressor (CS-3 art): 385x680 at (608,220).
+  if (compBodySurf_) {
+    shadow(kCompX + 192.5, kCompY + 688.0, 182.0);
+    drawImage(cr, compBodySurf_, kCompX, kCompY, 385.0, 680.0);
+  } else {
+    fillRound(cr, kCompX, kCompY, 385.0, 680.0, 16, 0.08, 0.09, 0.11, 1.0);
+    text(cr, "COMP", kCompX + 24, kCompY + 52, 25, 0, kText.r, kText.g, kText.b, true);
+  }
+
+  // 808 (TS808 art): 428x680 at (1090,220).
+  if (ts808BodySurf_) {
+    shadow(kTs808X + 214.0, kTs808Y + 692.0, 205.0);
     drawImage(cr, ts808BodySurf_, kTs808X, kTs808Y, 428.0, 680.0);
   } else {
     fillRound(cr, kTs808X, kTs808Y, 428.0, 680.0, 16, 0.08, 0.09, 0.11, 1.0);
-    strokeRound(cr, kTs808X, kTs808Y, 428.0, 680.0, 16,
-                kLine2.r, kLine2.g, kLine2.b, 0.8, 1.2);
-    text(cr, "808", kTs808X + 24, kTs808Y + 62, 25, 0,
-         kText.r, kText.g, kText.b, true);
+    text(cr, "808", kTs808X + 24, kTs808Y + 62, 25, 0, kText.r, kText.g, kText.b, true);
   }
 
-  // Live red status LED from the baked jewel position on the 808 art.
-  {
-    const bool on = shared.get(P_DRIVE_ON) > 0.5;
-    const double lx = ts808X(416.0), ly = ts808Y(317.5);
-    cairo_new_path(cr);
-    cairo_set_source_rgb(cr, 0.035, 0.040, 0.040);
-    cairo_arc(cr, lx, ly, 16.8, 0, 2 * kPi);
-    cairo_fill(cr);
-    if (on) {
-      cairo_set_source_rgba(cr, kRed.r, kRed.g, kRed.b, 0.20);
-      cairo_arc(cr, lx, ly, 37.0, 0, 2 * kPi);
-      cairo_fill(cr);
-      cairo_pattern_t* g = cairo_pattern_create_radial(lx - 4.0, ly - 5.0, 0.8,
-                                                       lx, ly, 15.0);
-      cairo_pattern_add_color_stop_rgb(g, 0.0, 1.0, 0.78, 0.72);
-      cairo_pattern_add_color_stop_rgb(g, 0.30, 0.98, 0.25, 0.23);
-      cairo_pattern_add_color_stop_rgb(g, 0.75, 0.62, 0.05, 0.06);
-      cairo_pattern_add_color_stop_rgb(g, 1.0, 0.21, 0.015, 0.02);
-      cairo_arc(cr, lx, ly, 15.0, 0, 2 * kPi);
-      cairo_set_source(cr, g);
-      cairo_fill(cr);
-      cairo_pattern_destroy(g);
-      cairo_set_source_rgba(cr, 1.0, 0.88, 0.84, 0.84);
-      cairo_arc(cr, lx - 4.5, ly - 5.2, 2.8, 0, 2 * kPi);
-      cairo_fill(cr);
-    } else {
-      cairo_set_source_rgb(cr, 0.12, 0.030, 0.035);
-      cairo_arc(cr, lx, ly, 15.0, 0, 2 * kPi);
-      cairo_fill(cr);
-    }
-    cairo_new_path(cr);
-    cairo_set_source_rgba(cr, 0.72, 0.75, 0.78, 0.55);
-    cairo_set_line_width(cr, 1.2);
-    cairo_arc(cr, lx, ly, 15.3, 0, 2 * kPi);
-    cairo_stroke(cr);
-  }
+  // Live red status LEDs over the baked lens positions.
+  const bool gateOn = shared.get(P_GATE_ON) > 0.5;
+  const bool compOn = shared.get(P_COMP_ON) > 0.5;
+  const bool driveOn = shared.get(P_DRIVE_ON) > 0.5;
+  // NS-2 style: CHECK/MUTE tracks the gate bypass, REDUCTION lights while
+  // the gate is clamping below its threshold (using the input peak meter).
+  const double gateThreshDb =
+      -60.0 + 60.0 * shared.get(P_GATE_THRESH) + shared.get(P_INPUT);
+  const bool gateReducing =
+      gateOn && shared.inPeakLDb.load(std::memory_order_relaxed) < gateThreshDb;
+  drawRedJewel(cr, gateX(656.0), gateY(96.5), 9.5, 8.0, 20.0, gateOn);
+  drawRedJewel(cr, gateX(544.0), gateY(160.0), 9.5, 8.0, 20.0, gateReducing);
+  drawRedJewel(cr, compX(511.5), compY(71.5), 10.5, 9.0, 24.0, compOn);
+  drawRedJewel(cr, ts808X(416.0), ts808Y(317.5), 16.8, 15.0, 37.0, driveOn);
 
   text(cr, "Each pedal is true-bypass when its footswitch is off. Drag up/down to change a knob; double-click resets it.",
        40, 934, 11, 0, kDim2.r, kDim2.g, kDim2.b);
@@ -1334,55 +1382,26 @@ void Panel::drawTimePage(cairo_t* cr, const Shared& shared, const PanelState& st
   text(cr, "ALEVIATE REVERB + DELAY", 42, 194, 10, 0,
        kDim.r, kDim.g, kDim.b, false, true);
 
-  // Placeholder Aleviate pedal face until clean layered art is supplied.
-  const double px = 250.0, py = 214.0, pw = 1100.0, ph = 696.0;
-  cairo_save(cr);
-  cairo_translate(cr, 800, 916);
-  cairo_scale(cr, 1.0, 0.055);
-  cairo_new_path(cr);
-  cairo_set_source_rgba(cr, 0, 0, 0, 0.50);
-  cairo_arc(cr, 0, 0, 610, 0, 2 * kPi);
-  cairo_fill(cr);
-  cairo_restore(cr);
+  if (aleviateBodySurf_) {
+    cairo_save(cr);
+    cairo_translate(cr, kAleviateX + 469.0, kAleviateY + 700.0);
+    cairo_scale(cr, 1.0, 0.055);
+    cairo_new_path(cr);
+    cairo_set_source_rgba(cr, 0, 0, 0, 0.52);
+    cairo_arc(cr, 0, 0, 480, 0, 2 * kPi);
+    cairo_fill(cr);
+    cairo_restore(cr);
+    drawImage(cr, aleviateBodySurf_, kAleviateX, kAleviateY, 938.0, 696.0);
+  } else {
+    fillRound(cr, kAleviateX, kAleviateY, 938.0, 696.0, 22,
+              0.78, 0.75, 0.58, 1.0);
+    strokeRound(cr, kAleviateX, kAleviateY, 938.0, 696.0, 22,
+                0.30, 0.28, 0.20, 0.85, 1.6);
+  }
 
-  cairo_pattern_t* cream = cairo_pattern_create_linear(0, py, 0, py + ph);
-  cairo_pattern_add_color_stop_rgb(cream, 0.0, 0.855, 0.825, 0.665);
-  cairo_pattern_add_color_stop_rgb(cream, 0.55, 0.805, 0.775, 0.610);
-  cairo_pattern_add_color_stop_rgb(cream, 1.0, 0.735, 0.705, 0.545);
-  roundRect(cr, px, py, pw, ph, 22);
-  cairo_set_source(cr, cream);
-  cairo_fill(cr);
-  cairo_pattern_destroy(cream);
-  strokeRound(cr, px, py, pw, ph, 22, 0.30, 0.28, 0.20, 0.85, 1.6);
-  // Thin top highlight and bottom shade, like a folded pedal enclosure.
-  cairo_set_source_rgba(cr, 1.0, 0.98, 0.86, 0.28);
-  cairo_set_line_width(cr, 1.4);
-  cairo_move_to(cr, px + 24, py + 2.5);
-  cairo_line_to(cr, px + pw - 24, py + 2.5);
-  cairo_stroke(cr);
-
-  // Small corner markers from the reference pedal.
-  cairo_set_source_rgb(cr, 0.12, 0.18, 0.30);
-  cairo_move_to(cr, px + 46, py + 34);
-  cairo_line_to(cr, px + 58, py + 34);
-  cairo_line_to(cr, px + 52, py + 24);
-  cairo_close_path(cr);
-  cairo_fill(cr);
-  cairo_move_to(cr, px + pw - 46, py + 34);
-  cairo_line_to(cr, px + pw - 58, py + 34);
-  cairo_line_to(cr, px + pw - 52, py + 24);
-  cairo_close_path(cr);
-  cairo_fill(cr);
-
-  const Col navy{0.095, 0.170, 0.310};
-  text(cr, "ALEVIATE", 1000, 690, 68, 1, navy.r, navy.g, navy.b, true);
-  text(cr, "REVERB + DELAY", 800, 892, 19, 1, navy.r, navy.g, navy.b, true);
-  text(cr, "REVERB", 450, 768, 11, 1, navy.r, navy.g, navy.b, false, true);
-  text(cr, "DELAY", 1130, 768, 11, 1, navy.r, navy.g, navy.b, false, true);
+  // Host/manual tempo tag next to the BPM knob.
   text(cr, shared.hostTempo.load(std::memory_order_relaxed) ? "HOST" : "MANUAL",
        1186, 171, 8.5, 0, kDim2.r, kDim2.g, kDim2.b, false, true);
-  text(cr, "Placeholder face · final Aleviate art pending", 40, 946, 10.5, 0,
-       kDim2.r, kDim2.g, kDim2.b);
 }
 
 void Panel::drawPage(cairo_t* cr, Shared& shared, const PanelState& state) const {
@@ -1500,8 +1519,8 @@ void Panel::drawFaceDual(cairo_t* cr, const Widget& w, const Shared& shared) con
 
 void Panel::drawToggle(cairo_t* cr, const Widget& w, bool on) const {
   if (w.variant == 8) {
-    // The TS808's baked metal footswitch is the control; the live red LED in
-    // drawPedalPage shows on/bypass state.
+    // The baked footswitch in the Gate/Comp/808 art is the control; the live
+    // red LEDs in drawPedalPage show on/bypass state.
     (void)cr;
     (void)on;
     return;
@@ -1687,8 +1706,14 @@ void Panel::drawWidget(cairo_t* cr, const Widget& w, const Shared& shared,
     case Kind::ArtKnob: {
       const double norm = normValue(shared, w.param);
       const double angle = (-135.0 + 270.0 * norm) * kPi / 180.0;
-      if (ts808KnobSurf_) {
-        drawRotatedSprite(cr, ts808KnobSurf_, w.x, w.y, 1.0, 44.0, 44.0, angle);
+      cairo_surface_t* sprite = nullptr;
+      if (w.variant == 0) sprite = ts808KnobSurf_;
+      else if (w.variant == 1) sprite = bossKnobGateSurf_;
+      else if (w.variant == 2) sprite = bossKnobCompSurf_;
+      else if (w.variant == 3) sprite = aleviateKnobSurf_;
+      if (sprite) {
+        const double half = cairo_image_surface_get_width(sprite) * 0.5;
+        drawRotatedSprite(cr, sprite, w.x, w.y, 1.0, half, half, angle);
       } else {
         cairo_new_path(cr);
         cairo_set_source_rgb(cr, 0.055, 0.06, 0.065);
