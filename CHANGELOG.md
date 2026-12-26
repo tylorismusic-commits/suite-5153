@@ -4,6 +4,14 @@
 
 Initial working alpha.
 
+- Smooth potentiometer response across the whole amp sim: amp Biquad filters
+  and the passive tone stack glide their coefficients per sample, the
+  compressor and gate pedals smooth their control targets, and the engine
+  ramps every continuous control (including input/output trim, delay
+  wet/dry, drive and cab levels) with per-chunk and per-sample smoothing, so
+  turning Gain, Low/Mid/High, Presence, Resonance, Comp, Gate, 808 and
+  delay/reverb controls no longer zips or scratches.
+
 - Single 5150III EL34 50W-style amp in `amp-dsp`: Clean, Crunch and Lead.
 - Ch 1/2 share one Gain shaft and one Volume shaft whose target and position
   follow the active channel (or last-selected 1/2 channel while Ch 3 is active);

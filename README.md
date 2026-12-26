@@ -102,6 +102,21 @@ The editor redraws at display rate during drags and caches its ambient
 background, pre-scaled art and per-radius silver knob sprites, so the pointer
 tracks the mouse without the old frame-time stutter.
 
+## Download and install
+
+Prebuilt Linux x86_64 archives are available from the
+[GitHub Releases](https://github.com/tylorismusic-commits/suite-5153/releases)
+page and from Gumroad. Extract the archive and run the included installer:
+
+```sh
+tar xzf suite-5153-0.1.0-alpha-linux-x86_64.tar.gz
+cd suite-5153-0.1.0-alpha
+./install.sh
+```
+
+The complete corresponding source is published on GitHub and as a source
+archive alongside the binaries.
+
 ## Build
 
 Requires CMake 3.16+, a C++17 compiler, Cairo, FreeType, X11, FFTW3F,

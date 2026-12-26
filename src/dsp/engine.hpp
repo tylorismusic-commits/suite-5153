@@ -50,6 +50,7 @@ public:
     latencyDelay_.reset();
     lastModeDelay_ = -1;
     lastModeReverb_ = -1;
+    gainSmooth_ = 1.0f - std::exp(-1.0f / (0.010f * sr_));
     prepared_ = true;
     reset();
   }
@@ -71,12 +72,32 @@ public:
     latencyDelay_.reset();
     reverbWasOn_ = false;
     controls_ = Controls{};
+    target_ = Controls{};
+    primed_ = false;
+    inGain_ = outGain_ = 1.0f;
+    inGainTarget_ = outGainTarget_ = 1.0f;
+    delayDry_ = 1.0f;
+    delayDryTarget_ = 1.0f;
+    delayMix_ = 0.25f;
+    delayMixTarget_ = 0.25f;
   }
 
   bool prepared() const noexcept { return prepared_; }
   int latencySamples() const noexcept { return prepared_ ? CabEngine::kLatency : 0; }
 
   void setControls(const Controls& c) {
+    target_ = c;
+    if (!primed_) {
+      controls_ = target_;
+      clampControls();
+      primed_ = true;
+      applyControlsNow(controls_);
+      snapScalars();
+    }
+  }
+
+private:
+  void applyControlsNow(const Controls& c) {
     controls_ = c;
     cab_.notifyRevision(c.irRevision);
 
@@ -209,20 +230,121 @@ public:
     cab_.setConfig(cs);
   }
 
-  void process(float* left, float* right, int frames, Meters* meters = nullptr) {
-    if (!left || !right || frames <= 0 || !prepared_) return;
-    clampControls();
-    const float inGain = dbToGain(controls_.inputDb);
-    const float outGain = dbToGain(controls_.outputDb);
-    const bool power = controls_.power;
+  static void approach(float& cur, float target, float alpha) noexcept {
+    cur += (target - cur) * alpha;
+  }
+  static float nextApproach(float& cur, float target, float alpha) noexcept {
+    cur += (target - cur) * alpha;
+    return cur;
+  }
 
-    float inPeakL = 0.0f;
-    float inPeakR = 0.0f;
+  void snapScalars() noexcept {
+    inGainTarget_ = dbToGain(controls_.inputDb);
+    outGainTarget_ = dbToGain(controls_.outputDb);
+    delayDryTarget_ = controls_.delayDry;
+    delayMixTarget_ = controls_.delayMix;
+    inGain_ = inGainTarget_;
+    outGain_ = outGainTarget_;
+    delayDry_ = delayDryTarget_;
+    delayMix_ = delayMixTarget_;
+  }
+
+  void advanceControls(int frames) noexcept {
+    if (!primed_) {
+      controls_ = target_;
+      clampControls();
+      primed_ = true;
+      applyControlsNow(controls_);
+      snapScalars();
+      return;
+    }
+    // Short per-chunk glide (~15 ms) keeps every pot smooth even for modules
+    // whose own controls are not internally smoothed (amp tone stack,
+    // compressor, gate, delay wet/dry, ...).  Discrete switches and model
+    // pickers take effect immediately.
+    const float sec = static_cast<float>(std::max(1, frames)) / sr_;
+    const float a = 1.0f - std::exp(-sec / 0.015f);
+    Controls& c = controls_;
+    const Controls& t = target_;
+    approach(c.inputDb, t.inputDb, a);
+    approach(c.outputDb, t.outputDb, a);
+    for (int i = 0; i < 3; ++i) {
+      approach(c.chGain[i], t.chGain[i], a);
+      approach(c.chVolume[i], t.chVolume[i], a);
+    }
+    approach(c.ch12Bass, t.ch12Bass, a);
+    approach(c.ch12Mid, t.ch12Mid, a);
+    approach(c.ch12Treble, t.ch12Treble, a);
+    approach(c.ch3Bass, t.ch3Bass, a);
+    approach(c.ch3Mid, t.ch3Mid, a);
+    approach(c.ch3Treble, t.ch3Treble, a);
+    approach(c.presence, t.presence, a);
+    approach(c.resonance, t.resonance, a);
+    approach(c.gateThreshold, t.gateThreshold, a);
+    approach(c.gateDecay, t.gateDecay, a);
+    approach(c.gateRange, t.gateRange, a);
+    approach(c.compInput, t.compInput, a);
+    approach(c.compRatio, t.compRatio, a);
+    approach(c.compAttack, t.compAttack, a);
+    approach(c.compRelease, t.compRelease, a);
+    approach(c.compOutput, t.compOutput, a);
+    approach(c.compTone, t.compTone, a);
+    approach(c.drive808, t.drive808, a);
+    approach(c.driveTone, t.driveTone, a);
+    approach(c.driveLevel, t.driveLevel, a);
+    for (int i = 0; i < 2; ++i) {
+      approach(c.cabLevel[i], t.cabLevel[i], a);
+      approach(c.cabPan[i], t.cabPan[i], a);
+    }
+    approach(c.delayTime, t.delayTime, a);
+    approach(c.delayFeedback, t.delayFeedback, a);
+    approach(c.delayTone, t.delayTone, a);
+    approach(c.delayMod, t.delayMod, a);
+    approach(c.delayMix, t.delayMix, a);
+    approach(c.delayDry, t.delayDry, a);
+    approach(c.bpm, t.bpm, a);
+    approach(c.reverbDecay, t.reverbDecay, a);
+    approach(c.reverbTone, t.reverbTone, a);
+    approach(c.reverbMix, t.reverbMix, a);
+    // Discrete / mode controls.
+    c.power = t.power;
+    c.hq = t.hq;
+    c.channel = t.channel;
+    c.gateOn = t.gateOn;
+    c.compOn = t.compOn;
+    c.driveOn = t.driveOn;
+    c.cabAOn = t.cabAOn;
+    c.cabBOn = t.cabBOn;
+    c.cabAlign = t.cabAlign;
+    c.delayOn = t.delayOn;
+    c.delayMode = t.delayMode;
+    c.delaySync = t.delaySync;
+    c.delayDiv = t.delayDiv;
+    c.reverbOn = t.reverbOn;
+    c.reverbTrail = t.reverbTrail;
+    c.reverbMode = t.reverbMode;
+    c.irRevision = t.irRevision;
+    for (int i = 0; i < 2; ++i) {
+      c.cabIr[i] = t.cabIr[i];
+      c.cabPhase[i] = t.cabPhase[i];
+    }
+    clampControls();
+    applyControlsNow(controls_);
+    inGainTarget_ = dbToGain(controls_.inputDb);
+    outGainTarget_ = dbToGain(controls_.outputDb);
+    delayDryTarget_ = controls_.delayDry;
+    delayMixTarget_ = controls_.delayMix;
+  }
+
+  void processChunk(float* left, float* right, int frames, float& inPeakL,
+                    float& inPeakR, float& outPeakL, float& outPeakR) noexcept {
+    const bool power = controls_.power;
     for (int i = 0; i < frames; ++i) {
       const float rawL = left[i];
       const float rawR = right[i];
       inPeakL = std::max(inPeakL, std::fabs(rawL));
       inPeakR = std::max(inPeakR, std::fabs(rawR));
+      const float gainIn = nextApproach(inGain_, inGainTarget_, gainSmooth_);
       if (!power) {
         reverbWasOn_ = false;
         float dl = rawL;
@@ -230,10 +352,12 @@ public:
         latencyDelay_.process(dl, dr);
         left[i] = dl;
         right[i] = dr;
+        outPeakL = std::max(outPeakL, std::fabs(dl));
+        outPeakR = std::max(outPeakR, std::fabs(dr));
         continue;
       }
-      float l = rawL * inGain;
-      float r = rawR * inGain;
+      float l = rawL * gainIn;
+      float r = rawR * gainIn;
       if (controls_.gateOn) gate_.process(l, r);
       if (controls_.compOn) {
         comp_.process(l, r);
@@ -247,7 +371,6 @@ public:
 
     if (power) {
       amp_.process(left, right, frames, nullptr);
-
       const bool cabSound = cab_.active();
       for (int i = 0; i < frames; ++i) {
         float l = left[i];
@@ -257,14 +380,18 @@ public:
         } else {
           latencyDelay_.process(l, r);
         }
+        const float dryLevel =
+            nextApproach(delayDry_, delayDryTarget_, gainSmooth_);
+        const float wetLevel =
+            nextApproach(delayMix_, delayMixTarget_, gainSmooth_);
         if (controls_.delayOn) {
           const float dryL = l, dryR = r;
           float wetL = l, wetR = r;
           if (controls_.delayMode == 0) tape_.process(wetL, wetR);
           else if (controls_.delayMode == 1) analog_.process(wetL, wetR);
           else digital_.process(wetL, wetR);
-          l = dryL * controls_.delayDry + wetL * controls_.delayMix;
-          r = dryR * controls_.delayDry + wetR * controls_.delayMix;
+          l = dryL * dryLevel + wetL * wetLevel;
+          r = dryR * dryLevel + wetR * wetLevel;
         }
         if (controls_.reverbOn) {
           if (controls_.reverbMode == 0) plate_.process(l, r);
@@ -272,8 +399,6 @@ public:
           else spring_.process(l, r);
           reverbWasOn_ = true;
         } else if (controls_.reverbTrail && reverbWasOn_) {
-          // Reverb footswitch is off, but Trail lets the wet tank keep
-          // decaying from zero input instead of hard-cutting the tail.
           const float dryL = l, dryR = r;
           float tailL = 0.0f, tailR = 0.0f;
           if (controls_.reverbMode == 0) plate_.process(tailL, tailR);
@@ -284,18 +409,29 @@ public:
         } else {
           reverbWasOn_ = false;
         }
-        l *= outGain;
-        r *= outGain;
+        const float gainOut = nextApproach(outGain_, outGainTarget_, gainSmooth_);
+        l *= gainOut;
+        r *= gainOut;
         left[i] = std::clamp(l, -4.0f, 4.0f);
         right[i] = std::clamp(r, -4.0f, 4.0f);
+        outPeakL = std::max(outPeakL, std::fabs(left[i]));
+        outPeakR = std::max(outPeakR, std::fabs(right[i]));
       }
     }
+  }
 
-    float outPeakL = 0.0f;
-    float outPeakR = 0.0f;
-    for (int i = 0; i < frames; ++i) {
-      outPeakL = std::max(outPeakL, std::fabs(left[i]));
-      outPeakR = std::max(outPeakR, std::fabs(right[i]));
+public:
+  void process(float* left, float* right, int frames, Meters* meters = nullptr) {
+    if (!left || !right || frames <= 0 || !prepared_) return;
+    float inPeakL = 0.0f, inPeakR = 0.0f, outPeakL = 0.0f, outPeakR = 0.0f;
+    constexpr int kChunk = 32;
+    int pos = 0;
+    while (pos < frames) {
+      const int n = std::min(kChunk, frames - pos);
+      advanceControls(n);
+      processChunk(left + pos, right + pos, n, inPeakL, inPeakR, outPeakL,
+                   outPeakR);
+      pos += n;
     }
     if (meters) {
       meters->inPeakLDb = toDb(inPeakL);
@@ -344,6 +480,13 @@ private:
   std::string resourceDir_;
   bool prepared_ = false;
   Controls controls_;
+  Controls target_;
+  bool primed_ = false;
+  float gainSmooth_ = 0.002f;
+  float inGain_ = 1.0f, outGain_ = 1.0f;
+  float inGainTarget_ = 1.0f, outGainTarget_ = 1.0f;
+  float delayDry_ = 1.0f, delayDryTarget_ = 1.0f;
+  float delayMix_ = 0.25f, delayMixTarget_ = 0.25f;
   bool reverbWasOn_ = false;
   int lastModeDelay_ = -1;
   int lastModeReverb_ = -1;

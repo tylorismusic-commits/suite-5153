@@ -189,6 +189,51 @@ int main(int argc, char** argv) {
     CHECK(finiteAndAudible(l, r));
   }
 
+
+  // Moving amp tone and presence pots glides the filter coefficients instead
+  // of stepping them (no zipper/scratch noise).
+  {
+    Shared t;
+    Engine e;
+    e.prepare(48000.0f, assets);
+    e.setControls(controlsFrom(t));
+    const int N = 8192;
+    std::vector<float> l(N), r(N);
+    for (int i = 0; i < N; ++i) {
+      const double tt = static_cast<double>(i) / 48000.0;
+      l[i] = r[i] = static_cast<float>(0.15 * std::sin(2.0 * M_PI * 330.0 * tt));
+    }
+    Meters m;
+    e.process(l.data(), r.data(), N, &m);
+    double steady = 0.0;
+    for (int i = N - 1000; i < N; ++i) {
+      steady = std::max(steady, static_cast<double>(
+          std::fabs(l[i] - 2.0f * l[i - 1] + l[i - 2])));
+    }
+    t.set(P_CH3_TREBLE, 10.0);
+    t.set(P_PRESENCE, 10.0);
+    e.setControls(controlsFrom(t));
+    double worst = 0.0;
+    float prev = l[N - 1], prev2 = l[N - 2];
+    for (int b = 0; b < 16; ++b) {
+      const int B = 512;
+      std::vector<float> il(B), ir(B);
+      for (int j = 0; j < B; ++j) {
+        const double tt = static_cast<double>(N + b * B + j) / 48000.0;
+        il[j] = ir[j] = static_cast<float>(0.15 * std::sin(2.0 * M_PI * 330.0 * tt));
+      }
+      e.process(il.data(), ir.data(), B, &m);
+      for (int j = 0; j < B; ++j) {
+        const double d2 = static_cast<double>(il[j]) - 2.0 * prev + prev2;
+        worst = std::max(worst, std::fabs(d2));
+        prev2 = prev;
+        prev = il[j];
+      }
+      CHECK(std::isfinite(il[0]));
+    }
+    CHECK(worst < steady * 8.0 + 1.0e-4);
+  }
+
   if (failures) {
     std::fprintf(stderr, "%d failures\n", failures);
     return 1;
