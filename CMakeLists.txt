@@ -159,23 +159,25 @@ if(S5153_BUILD_WRAPPERS)
   set(CLAP_SDK_ROOT "${CMAKE_SOURCE_DIR}/third_party/clap" CACHE PATH "" FORCE)
   set(VST3_SDK_ROOT "${CMAKE_SOURCE_DIR}/third_party/vst3sdk" CACHE PATH "" FORCE)
   set(CLAP_WRAPPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+  # clap-wrapper 0.18 uses an unqualified `iid` in its VST3 queryInterface
+  # templates.  Newer compilers (GCC 16 and recent AppleClang) reject it as
+  # ambiguous with the Steinberg interface iids; pass the `_iid` argument.
+  set(_cw_vst3_header
+    "${CMAKE_SOURCE_DIR}/third_party/clap-wrapper/src/wrapasvst3.h")
+  if(EXISTS "${_cw_vst3_header}")
+    file(READ "${_cw_vst3_header}" _cw_vst3_text)
+    if(_cw_vst3_text MATCHES "iidEqual\\(iid,")
+      string(REPLACE "iidEqual(iid," "iidEqual(_iid," _cw_vst3_text "${_cw_vst3_text}")
+      file(WRITE "${_cw_vst3_header}" "${_cw_vst3_text}")
+      message(STATUS "clap-wrapper: patched wrapasvst3.h for iid lookup")
+    endif()
+  endif()
+
   if(APPLE)
     # VST3/AU wrappers load their own embedded copy of the CLAP bundle.
     set(CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES ON CACHE BOOL "" FORCE)
   else()
     set(CLAP_WRAPPER_STANDALONE_X11_HIDE_STRIP OFF CACHE BOOL "" FORCE)
-
-    # GCC 16 compatibility for clap-wrapper 0.18 (same fix as Tre Suite).
-    set(_cw_vst3_header
-      "${CMAKE_SOURCE_DIR}/third_party/clap-wrapper/src/wrapasvst3.h")
-    if(EXISTS "${_cw_vst3_header}")
-      file(READ "${_cw_vst3_header}" _cw_vst3_text)
-      if(_cw_vst3_text MATCHES "iidEqual\\(iid,")
-        string(REPLACE "iidEqual(iid," "iidEqual(_iid," _cw_vst3_text "${_cw_vst3_text}")
-        file(WRITE "${_cw_vst3_header}" "${_cw_vst3_text}")
-        message(STATUS "clap-wrapper: patched wrapasvst3.h for GCC 16 iid lookup")
-      endif()
-    endif()
 
     # Keep an explicit arrow cursor on the standalone X11 host window (and the
     # plugin container window it parents) so XWayland compositors cannot drop it.
