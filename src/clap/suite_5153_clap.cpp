@@ -445,6 +445,10 @@ struct Plugin {
   std::string resourceDir;
 };
 
+const char* const kFeatures[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
+                                 CLAP_PLUGIN_FEATURE_REVERB,
+                                 CLAP_PLUGIN_FEATURE_STEREO, nullptr};
+
 const clap_plugin_descriptor_t kDescriptor = {
     CLAP_VERSION,
     kPluginId,
@@ -455,12 +459,8 @@ const clap_plugin_descriptor_t kDescriptor = {
     "",
     kVersion,
     "Three-channel 5150III EL34 50W-style amp with gate, comp, 808, dual real-IR cab loader, delay and reverb.",
-    nullptr,
+    kFeatures,
 };
-
-const char* const kFeatures[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
-                                 CLAP_PLUGIN_FEATURE_REVERB,
-                                 CLAP_PLUGIN_FEATURE_STEREO, nullptr};
 
 void writeName(char* dst, size_t size, const char* src) {
   std::strncpy(dst, src, size - 1);
