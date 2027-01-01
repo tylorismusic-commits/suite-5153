@@ -160,16 +160,36 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: 1
           HOMEBREW_NO_ANALYTICS: 1
         run: |
-          brew install cmake pkg-config cairo freetype fftw libsamplerate dylibbundler
-          pkg-config --modversion cairo freetype2 fftw3f samplerate
+          set -euo pipefail
+          brew install cmake pkg-config cairo freetype dylibbundler
+          # Homebrew has no macOS-15 Intel bottles for fftw (its libomp
+          # dependency builds LLVM from source and stalls the runner), so build
+          # matching x86_64 shared libraries locally for this slice.
+          DEPS="$RUNNER_TEMP/suite5153-deps"
+          mkdir -p "$DEPS"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/fftw.tar.gz" "https://www.fftw.org/fftw-3.3.11.tar.gz"
+          tar -xzf "$RUNNER_TEMP/fftw.tar.gz" -C "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP/fftw-3.3.11" && ./configure --prefix="$DEPS" --enable-float --disable-fortran --disable-openmp --enable-shared --disable-static CFLAGS="-arch x86_64 -O2" >/dev/null && make -j4 >/dev/null && make install >/dev/null)
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/libsamplerate.tar.gz" "https://github.com/libsndfile/libsamplerate/archive/refs/tags/0.2.2.tar.gz"
+          tar -xzf "$RUNNER_TEMP/libsamplerate.tar.gz" -C "$RUNNER_TEMP"
+          cmake -S "$RUNNER_TEMP/libsamplerate-0.2.2" -B "$RUNNER_TEMP/libsamplerate-build" -DCMAKE_INSTALL_PREFIX="$DEPS" -DCMAKE_OSX_ARCHITECTURES=x86_64 -DBUILD_TESTING=OFF -DLIBSAMPLERATE_EXAMPLES=OFF >/dev/null
+          cmake --build "$RUNNER_TEMP/libsamplerate-build" -j4 >/dev/null
+          cmake --install "$RUNNER_TEMP/libsamplerate-build" >/dev/null
+          echo "SUITE5153_DEPS=$DEPS" >> "$GITHUB_ENV"
+          PKG_CONFIG_PATH="$DEPS/lib/pkgconfig" pkg-config --modversion fftw3f samplerate
+          pkg-config --modversion cairo freetype2
           cmake --version | head -1
 
       - name: Configure
-        run: >
-          cmake -S . -B build-macos
-          -DCMAKE_BUILD_TYPE=Release
-          -DCMAKE_OSX_ARCHITECTURES=x86_64
-          -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+        run: |
+          set -euo pipefail
+          BREW_PREFIX="$(brew --prefix)"
+          export PKG_CONFIG_PATH="$SUITE5153_DEPS/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig:$BREW_PREFIX/share/pkgconfig:${PKG_CONFIG_PATH:-}"
+          cmake -S . -B build-macos \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+            -DCMAKE_PREFIX_PATH="$SUITE5153_DEPS;$BREW_PREFIX"
 
       - name: Build
         run: cmake --build build-macos
