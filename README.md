@@ -1,6 +1,6 @@
 # Suite 5153
 
-**Version 0.1.0-alpha** · Linux x86_64 · GPL-3.0-or-later
+**Version 0.1.0-alpha.1** · Linux x86_64, macOS universal · GPL-3.0-or-later
 
 A single-amp guitar plugin built around a three-channel 5150III EL34 50W-style
 model. It uses the shared `amp-dsp` and `pedal-dsp` trees for the amp, pedals

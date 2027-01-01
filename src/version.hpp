@@ -4,7 +4,7 @@
 
 namespace s5153 {
 
-inline constexpr const char* kVersion = "0.1.0-alpha";
+inline constexpr const char* kVersion = "0.1.0-alpha.1";
 inline constexpr const char* kPluginName = "Suite 5153";
 inline constexpr const char* kPluginId = "com.tylorismusic.suite5153";
 inline constexpr const char* kPluginUri =

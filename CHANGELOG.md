@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.1 — 2027-01-01
+
+- Added macOS universal builds: Cocoa host for the Suite 5153 editor, CLAP
+  bundle, VST3 and AUv2 projections, and a self-contained resources/dylib
+  layout. Linux CLAP + VST3 + standalone + LV2 builds are unchanged.
+
 ## 0.1.0-alpha — 2026-12-14
 
 Initial working alpha.
