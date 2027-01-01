@@ -172,7 +172,7 @@ jobs:
           (cd "$RUNNER_TEMP/fftw-3.3.11" && ./configure --prefix="$DEPS" --enable-float --disable-fortran --disable-openmp --enable-shared --disable-static CFLAGS="-arch x86_64 -O2" >/dev/null && make -j4 >/dev/null && make install >/dev/null)
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/libsamplerate.tar.gz" "https://github.com/libsndfile/libsamplerate/archive/refs/tags/0.2.2.tar.gz"
           tar -xzf "$RUNNER_TEMP/libsamplerate.tar.gz" -C "$RUNNER_TEMP"
-          cmake -S "$RUNNER_TEMP/libsamplerate-0.2.2" -B "$RUNNER_TEMP/libsamplerate-build" -DCMAKE_INSTALL_PREFIX="$DEPS" -DCMAKE_OSX_ARCHITECTURES=x86_64 -DBUILD_TESTING=OFF -DLIBSAMPLERATE_EXAMPLES=OFF >/dev/null
+          cmake -S "$RUNNER_TEMP/libsamplerate-0.2.2" -B "$RUNNER_TEMP/libsamplerate-build" -DCMAKE_INSTALL_PREFIX="$DEPS" -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_TESTING=OFF -DLIBSAMPLERATE_EXAMPLES=OFF >/dev/null
           cmake --build "$RUNNER_TEMP/libsamplerate-build" -j4 >/dev/null
           cmake --install "$RUNNER_TEMP/libsamplerate-build" >/dev/null
           echo "SUITE5153_DEPS=$DEPS" >> "$GITHUB_ENV"
